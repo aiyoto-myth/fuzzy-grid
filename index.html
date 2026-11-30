@@ -743,14 +743,19 @@ var GC_CODE = 'fuzzygrid';
 /* Letters (FACTORY 7, 11-25): each recipient gets ?via=fg012 for themselves and ?via=fg012-s to pass on. via-<code> keeps the full code
    (the ledger's "letters with share visits" counts via-fg012-s); funnel copies use the group: fgl = letter recipient, fgs = someone they passed it to.
    A browser that already came in on fg012 and then opens fg012-s is the recipient checking their own share link: no via-fg012-s (bond-hours scheme). */
-var VIA_EV = '';
+var VIA_EV = '', UNSHARE = '';
 var SRC = (function(){ try{
   var q = new URLSearchParams(location.search), v = (q.get('via') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20) || (q.get('a') ? 'aff' : '');
   VIA_EV = q.get('via') ? v : '';
   var m = /^fg(\d{3}|b\d{4})(-s)?$/.exec(v);   // fgb0001 = bulk letters (11-30): same treatment, own funnel groups fgbl / fgbs
   if(m){
     var seen = []; try{ seen = JSON.parse(localStorage.getItem('fg.vias') || '[]'); if(!Array.isArray(seen)) seen = []; }catch(e){ seen = []; }
-    if(!m[2] && seen.indexOf(v) < 0){ seen.push(v); try{ localStorage.setItem('fg.vias', JSON.stringify(seen.slice(-20))); }catch(e){} }
+    var shared = []; try{ shared = JSON.parse(localStorage.getItem('fg.shared') || '[]'); if(!Array.isArray(shared)) shared = []; }catch(e){ shared = []; }
+    if(!m[2] && seen.indexOf(v) < 0){
+      seen.push(v); try{ localStorage.setItem('fg.vias', JSON.stringify(seen.slice(-20))); }catch(e){}
+      if(shared.indexOf(v) >= 0) UNSHARE = v;   // 11-30: this browser fired via-<v>-s earlier, so it was the recipient, not a pass-on: ledger subtracts unshare-<v>
+    }
+    if(m[2] && seen.indexOf('fg' + m[1]) < 0 && shared.indexOf('fg' + m[1]) < 0){ shared.push('fg' + m[1]); try{ localStorage.setItem('fg.shared', JSON.stringify(shared.slice(-20))); }catch(e){} }
     if(m[2] && seen.indexOf('fg' + m[1]) >= 0){ VIA_EV = ''; m[2] = ''; }
     v = m[1].charAt(0) === 'b' ? (m[2] ? 'fgbs' : 'fgbl') : (m[2] ? 'fgs' : 'fgl');
   }
@@ -1346,6 +1351,7 @@ if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src 
   var q = new URLSearchParams(location.search);
   var via = (q.get('via') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20), af = (q.get('a') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
   if(VIA_EV) track('via-' + VIA_EV);
+  if(UNSHARE) track('unshare-' + UNSHARE);
   if(af) track('aff-' + af);
   if(q.get('bought') === '1' && !isPro()) setTimeout(function(){ $('proSec').scrollIntoView(); $('proKey').focus(); }, 400);
   if(via.indexOf('selftest') === 0 && q.get('fire') === 'all'){   // live check only: every event once, plus its .selftest copy
