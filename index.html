@@ -747,12 +747,12 @@ var VIA_EV = '';
 var SRC = (function(){ try{
   var q = new URLSearchParams(location.search), v = (q.get('via') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20) || (q.get('a') ? 'aff' : '');
   VIA_EV = q.get('via') ? v : '';
-  var m = /^fg(\d{3})(-s)?$/.exec(v);
+  var m = /^fg(\d{3}|b\d{4})(-s)?$/.exec(v);   // fgb0001 = bulk letters (11-30): same treatment, own funnel groups fgbl / fgbs
   if(m){
     var seen = []; try{ seen = JSON.parse(localStorage.getItem('fg.vias') || '[]'); if(!Array.isArray(seen)) seen = []; }catch(e){ seen = []; }
     if(!m[2] && seen.indexOf(v) < 0){ seen.push(v); try{ localStorage.setItem('fg.vias', JSON.stringify(seen.slice(-20))); }catch(e){} }
     if(m[2] && seen.indexOf('fg' + m[1]) >= 0){ VIA_EV = ''; m[2] = ''; }
-    v = m[2] ? 'fgs' : 'fgl';
+    v = m[1].charAt(0) === 'b' ? (m[2] ? 'fgbs' : 'fgbl') : (m[2] ? 'fgs' : 'fgl');
   }
   if(v){ sessionStorage.setItem('fg.src', v); return v; }
   return sessionStorage.getItem('fg.src') || '';
