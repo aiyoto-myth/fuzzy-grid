@@ -733,7 +733,7 @@ var PRICE = '$15';
    page, so they can't be cracked offline. build.py writes them to gift_hashes.json for the server (apps/_whop-api/sync_gifts.py).
    giftAsk(h) asks the server once; GIFT keeps the old call sites working. */
 var GIFT_OK = {};
-function giftAsk(h){ return fetch('https://app-bizz-api.whop.site/api/verify', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({app:APP_KEY, gift:h})}).then(function(r){ return r.json(); }).then(function(j){ GIFT_OK[h] = !!(j && j.ok && j.valid); return GIFT_OK[h]; }, function(){ return false; }); }
+function giftAsk(h){ return fetch('https://app-bizz-api.whop.site/api/verify', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({app:APP_KEY, gift:h})}).then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function(j){ if(!j || !j.ok) throw new Error('bad reply'); GIFT_OK[h] = !!j.valid; return GIFT_OK[h]; }); }   // 11-30: a failed check rejects; only the server's own valid:false is "wrong code"
 var GIFT = { indexOf: function(h){ return GIFT_OK[h] ? 0 : -1; }, some: function(){ return true; }, length: 1 };
 var GIFT_LEGACY = [];   // build.py leaves this empty
 var KEY = 'fg.v1', PROKEY = 'fg.pro', FREE_GRIDS = 3, FREE_JOBS = 3;
@@ -779,7 +779,7 @@ function drain(){
   try{ window.goatcounter.count({path: n, title: n, event: true}); }catch(e){}
   setTimeout(function(){ SENDING = false; drain(); }, 700);
 }
-function trackOnce(name){ if(ONCE[name]) return; ONCE[name] = 1; track(name); }
+function trackOnce(name){ if(HUSH || ONCE[name]) return; ONCE[name] = 1; track(name); }
 
 /* ---------- state ---------- */
 var CUR_OK = {USD:1,EUR:1,GBP:1,CAD:1,AUD:1,CHF:1,JPY:1,CNY:1,BRL:1,PLN:1,SEK:1,NOK:1,DKK:1,CZK:1,INR:1};
@@ -790,8 +790,16 @@ function preset(id, ok){ var p = FG.PRESETS[id]; return {name: p.name, preset: i
 function ready(w){ return !!(S.demo || S[w].confirmed || S[w].saved); }
 function fresh(){ return {text:'', unit:'words', col:null, rows:[], src:'', total:null, ambiguous:false, why:'', fromPO:'', blockMode:'', rowsEdited:false, rowsText:'', demo:false, poSig:'', rate:'', cur:'USD', minFee:'', their: preset('agency'), mine: preset('fair'),
                           grids:[], po:'', msg:{kind:'po', pm:'', po:'', me:''}, jobs:[]}; }
-var S = (function(){
-  var s = lsGet(KEY, null), f = fresh();
+var RAW = rawNow(), UNSAVED = false;   // what this tab last read or wrote; UNSAVED: the browser refused the last save
+function rawNow(){ try{ return localStorage.getItem(KEY); }catch(e){ return null; } }
+function adopt(){
+  var raw = rawNow(), st = null; if(raw === RAW || raw === null || UNSAVED) return;   // nothing new, or cleared elsewhere: keep what is here
+  RAW = raw; try{ st = JSON.parse(raw); }catch(e){}
+  if(!st || typeof st !== 'object') return;
+  S = readState(st); STALE = true; if(S.text.trim()) reparse('boot');
+}
+function readState(s){
+  var f = fresh();
   if(!s || typeof s !== 'object') return f;
   var NUMNULL = {col:1, total:1};
   Object.keys(f).forEach(function(k){
@@ -810,10 +818,11 @@ var S = (function(){
   if(!s.msg || typeof s.msg !== 'object') s.msg = f.msg;
   ['pm','po','me'].forEach(function(k){ s.msg[k] = s.msg[k] == null ? '' : String(s.msg[k]); }); if(s.msg.kind !== 'grid') s.msg.kind = 'po';
   return s;
-})();
+}
+var S = readState(lsGet(KEY, null));
 var PRO = lsGet(PROKEY, null);
 function isPro(){ return !!(PRO && (PRO.email || PRO.gift)); }
-function save(){ lsSet(KEY, S); }
+function save(){ UNSAVED = !lsSet(KEY, S); RAW = rawNow(); }
 
 /* ---------- helpers ---------- */
 function $(id){ return document.getElementById(id); }
@@ -1088,9 +1097,10 @@ function buildMsg0(){
 }
 
 /* ---------- jobs ---------- */
+var RESTORE = '<label class="btn ghost sm" for="restoreFile" style="cursor:pointer">Restore</label><input type="file" id="restoreFile" accept=".json,application/json" hidden>';   // also on an empty page: that is where a backup from another computer is opened
 function renderJobs(){
   var box = $('jobsBox'), h = '';
-  if(!S.jobs.length){ box.innerHTML = '<p class="note">No saved jobs yet. After a check, press "Save to job log".</p>'; return; }
+  if(!S.jobs.length){ box.innerHTML = '<p class="note">No saved jobs yet. After a check, press "Save to job log".</p><div class="row" style="margin-top:10px">' + RESTORE + '<span class="note">a backup file from another computer</span></div>'; return; }
   var shown = isPro() ? S.jobs : S.jobs.slice(-FREE_JOBS);
   h += '<div class="tw"><table class="jobs"><thead><tr><th>Date</th><th>Agency</th><th>PO</th><th class="r">Their grid</th><th class="r">PO</th><th></th></tr></thead><tbody>';
   shown.slice().reverse().forEach(function(j){
@@ -1115,7 +1125,7 @@ function renderJobs(){
     h += '</tbody></table></div>';
     if(!isPro()) h += '<p class="note">Free counts the last ' + FREE_JOBS + ' jobs. Pro averages every job you save, per agency.</p>';
   }
-  h += '<div class="row" style="margin-top:10px"><button class="btn ghost sm" data-act="csv">Export CSV</button><button class="btn ghost sm" data-act="backup">Backup file</button><label class="btn ghost sm" for="restoreFile" style="cursor:pointer">Restore</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>';
+  h += '<div class="row" style="margin-top:10px"><button class="btn ghost sm" data-act="csv">Export CSV</button><button class="btn ghost sm" data-act="backup">Backup file</button>' + RESTORE + '</div>';
   box.innerHTML = h;
 }
 function paid(j){ return j.po !== '' && j.po != null && !isNaN(+j.po) ? +j.po : (+j.amount || 0); }   // what the PO says, else their grid
@@ -1125,7 +1135,7 @@ function saveJob(){
   if(!R || !(+S.rate > 0)){ say('Enter your rate first.'); return; }
   if(!isPro() && S.jobs.length >= FREE_JOBS){ track('pro-limit'); }
   var c = poResult(), d = new Date();
-  S.jobs.push({date: d.toISOString().slice(0, 10), agency: ($('gName') && $('gName').value.trim()) || (S.their.saved ? S.their.name : ''), ref: S.msg.po.trim(), cur: S.cur,
+  S.jobs.push({date: d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2), agency: ($('gName') && $('gName').value.trim()) || (S.their.saved ? S.their.name : ''), ref: S.msg.po.trim(), cur: S.cur,
                raw: R.their.raw, weighted: Math.round(R.their.weighted * 100) / 100, amount: Math.round(R.theirAmount * 100) / 100, amountTxt: money(R.theirAmount),
                po: c ? c.po : '', poTxt: c ? money(c.po) : '', verdict: c ? c.verdict : '', unit: S.unit, rate: +S.rate});
   save(); renderJobs(); track('job-saved');
@@ -1140,12 +1150,14 @@ function csv(){
 function download(name, text, type){ var b = new Blob([text], {type:type}), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 
 /* ---------- grids: save / pick ---------- */
+function sameGrid(x, y){ return (x.mode === 'discount') === (y.mode === 'discount') && !!x.internalAsFuzzy === !!y.internalAsFuzzy && FG.BAND_IDS.every(function(b){ return +x.pct[b] === +y.pct[b]; }); }
 function saveGrid(){
   var name = ($('gName').value || '').trim();
   if(!name){ say('Type the agency name first.'); $('gName').focus(); return; }
   var i = -1; S.grids.forEach(function(g, k){ if(g.name.toLowerCase() === name.toLowerCase()) i = k; });
   if(i < 0 && !isPro() && S.grids.length >= FREE_GRIDS){ track('pro-limit'); say('Free keeps ' + FREE_GRIDS + ' agency grids. Pro keeps all of them.'); $('proSec').scrollIntoView({behavior:'smooth'}); return; }
   var g = {name: name, mode: S.their.mode || 'pay', pct: clone(S.their.pct), internalAsFuzzy: !!S.their.internalAsFuzzy};
+  if(i >= 0 && !sameGrid(S.grids[i], g) && !confirm('Replace the saved grid "' + S.grids[i].name + '"? Its old percentages will be gone.')) return;
   if(i >= 0) S.grids[i] = g; else S.grids.push(g);
   S.their = {name: name, saved: true, mode: g.mode, pct: clone(g.pct), internalAsFuzzy: g.internalAsFuzzy};
   save(); renderGrids(); track('grid-saved'); say('Saved "' + name + '".');
@@ -1160,8 +1172,9 @@ function delGrid(){
 function renderPro(){
   $('priceTxt').textContent = PRICE;
   if(isPro()){ $('proState').innerHTML = '<span class="ok">Pro is unlocked on this browser. Thank you!</span>'; $('btnBuy').style.display = 'none'; }
-  else $('proState').innerHTML = /[?&]bought=1/.test(location.search) ? '<span class="ok">Thanks for buying! Enter the email you paid with to unlock.</span>' : '';
-  var aff = (new URLSearchParams(location.search).get('a') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+  else $('btnBuy').style.display = '', $('proState').innerHTML = /[?&]bought=1/.test(location.search) ? '<span class="ok">Thanks for buying! Enter the email you paid with to unlock.</span>' : '';
+  var aff = ''; try{ aff = (new URLSearchParams(location.search).get('a') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+    if(aff) lsSet('fg.aff', {a: aff, t: Date.now()}); else { var s = lsGet('fg.aff', null); if(s && s.a && Date.now() - s.t < 60 * 864e5) aff = String(s.a).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40); } }catch(e){}   // 11-30: kept 60 days
   $('btnBuy').href = aff && CHECKOUT_PLAN ? CHECKOUT_PLAN + '?a=' + encodeURIComponent(aff) : CHECKOUT_HOME;
 }
 async function sha256(s){ var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return Array.prototype.map.call(new Uint8Array(b), function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); }
@@ -1174,17 +1187,18 @@ function unlock(){
     sha256(v.replace(/[\s-]+/g, '').toUpperCase()).then(function(hx){ return giftAsk(hx).then(function(){ return hx; }); }).then(function(hx){
       if(GIFT.indexOf(hx) >= 0){ PRO = {gift: hx.slice(0, 12)}; lsSet(PROKEY, PRO); track('pro-gift'); track('gift-' + hx.slice(0, 8)); msg.textContent = ''; renderAll(); say('Pro unlocked. Enjoy!'); }
       else { msg.innerHTML = '<span class="err">That code doesn\'t match. Check the spelling, or use the email you paid with.</span>'; }
-    });
+    }, function(){ msg.innerHTML = '<span class="err">Couldn\'t check that code right now. It may be fine: wait a few minutes and try again.</span>'; });
     return;
   }
   unlocking = true; msg.textContent = 'Checking…';
   fetch(VERIFY_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({app:APP_KEY, email:v})})
-    .then(function(r){ return r.json(); })
+    .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
     .then(function(j){
+      if(!j || !j.ok) throw new Error('bad reply');
       unlocking = false;
       if(j && j.ok && j.valid){ PRO = {email:v.toLowerCase()}; lsSet(PROKEY, PRO); track('pro-unlocked'); msg.textContent = ''; renderAll(); say('Pro unlocked. Thank you!'); }
       else { track('pro-notfound'); msg.innerHTML = '<span class="err">No purchase found for that email. Use the exact email from your Whop receipt.</span>'; }
-    }).catch(function(){ unlocking = false; msg.innerHTML = '<span class="err">Couldn\'t reach the checker. Check your connection and try again.</span>'; });
+    }).catch(function(){ unlocking = false; msg.innerHTML = '<span class="err">Couldn\'t reach the checker right now. Check your connection, or wait a few minutes and try again.</span>'; });
 }
 
 /* ---------- render all ---------- */
@@ -1201,7 +1215,10 @@ function start(){ if(!started){ started = true; track('tool-start'); } }
 var pasteT;
 $('paste').addEventListener('input', function(){
   act(); S.demo = false; S.text = this.value; S.col = null; S.blockMode = '';
-  clearTimeout(pasteT); pasteT = setTimeout(function(){ reparse('fresh'); save(); $('rate').value = S.rate; $('cur').value = S.cur; renderRows(); renderGrids(); renderSlip(); }, 250);
+  clearTimeout(pasteT); pasteT = setTimeout(function(){
+    pasteT = 0; adopt(); S.demo = false; S.text = $('paste').value; S.col = null; S.blockMode = '';   // another tab may have saved during the pause
+    reparse('fresh'); save(); $('rate').value = S.rate; $('cur').value = S.cur; renderRows(); renderGrids(); renderSlip(); settle();
+  }, 250);
 });
 $('xmlFile').addEventListener('change', function(){
   var f = this.files && this.files[0]; if(!f) return;
@@ -1254,6 +1271,9 @@ document.addEventListener('change', function(e){
   if(d.gmode){ act(); S[d.gmode].confirmed = true; S[d.gmode].mode = t.value; S[d.gmode].name = 'Custom'; S[d.gmode].saved = false; save(); renderGrids(); renderSlip(); return; }
   if(d.gsel){
     var v = t.value; if(!v) return;
+    var was = S[d.gsel], to = v.indexOf('p:') === 0 ? preset(v.slice(2)) : S.grids[+v.slice(2)];   // percentages typed by hand and saved nowhere
+    if(was.name === 'Custom' && was.confirmed && !was.saved && to && !sameGrid(was, to) && !S.grids.some(function(g){ return sameGrid(g, was); }) &&
+       !confirm('Switch to "' + to.name + '"? The percentages you typed in this column are not saved and will be gone.')){ renderGrids(); return; }
     act();
     if(v.indexOf('p:') === 0) S[d.gsel] = preset(v.slice(2), true);
     else { var g = S.grids[+v.slice(2)]; if(g) S[d.gsel] = {name: g.name, saved: true, mode: g.mode === 'discount' ? 'discount' : 'pay', pct: clone(g.pct), internalAsFuzzy: !!g.internalAsFuzzy}; }
@@ -1263,7 +1283,9 @@ document.addEventListener('change', function(e){
   if(t.id === 'restoreFile'){
     var f = t.files && t.files[0]; if(!f) return;
     var rd = new FileReader();
-    rd.onload = function(){ try{ var o = JSON.parse(rd.result); if(!o || !o.fg) throw 0; lsSet(KEY, o.fg); location.reload(); }catch(err){ say('That file is not a Fuzzy Grid backup.'); } };
+    rd.onload = function(){ try{ var o = JSON.parse(rd.result); if(!o || !o.fg) throw 0;
+      if(JSON.stringify(o.fg) !== JSON.stringify(S) && JSON.stringify(S) !== JSON.stringify(fresh()) && !confirm('Restore this backup? What is here now (' + S.jobs.length + ' saved job' + (S.jobs.length === 1 ? '' : 's') + ', ' + S.grids.length + ' saved grid' + (S.grids.length === 1 ? '' : 's') + ' and the analysis) will be gone.')) return;
+      lsSet(KEY, o.fg); location.reload(); }catch(err){ say('That file is not a Fuzzy Grid backup.'); } };
     rd.readAsText(f); t.value = ''; return;
   }
 });
@@ -1286,6 +1308,34 @@ document.addEventListener('click', function(e){
     case 'prolink': track('pro-limit'); break;
   }
 });
+
+/* 11-30: another tab of this tool may have saved after this one last read. Its data is taken before anything the visitor does here is
+   handled, so an old copy never overwrites it. The screen is redrawn at once, or when the box being typed in is left. */
+var STALE = false, PRESSED = false, HUSH = false;   // HUSH: redrawing the other tab's work is not something done here, so it counts nothing
+function typing(){ var a = document.activeElement; return !!a && (/^(TEXTAREA|SELECT)$/.test(a.tagName) || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|file)$/.test(a.type))) && !a.closest(BY_ROW); }
+function settle(force){ if(!(STALE || PRO_NEW) || pasteT || (!force && (PRESSED || typing()))) return; STALE = PRO_NEW = false; HUSH = true; try{ var gn = $('gName'), v = gn ? gn.value : '', kept = gn && v !== gn.defaultValue; renderAll(); if(kept) $('gName').value = v; }finally{ HUSH = false; } }
+var BY_ROW = '[data-qty],[data-band],[data-del],[data-deljob],[data-gsel],#colSel';   // these carry a row number: if the rows changed in the other tab, redraw first instead of hitting the wrong row
+function guard(e){
+  adopt();
+  if(!STALE || !e.target.closest || !e.target.closest(BY_ROW)) return;
+  e.stopImmediatePropagation(); e.preventDefault(); PRESSED = false; settle(true); say('Updated from your other tab. Please do that again.');
+}
+/* Pro bought, unlocked or cleared in another tab: the buy box follows at once, so nobody pays twice; the rest when no box is being typed in. */
+var PRO_NEW = false;
+function adoptPro(){
+  var was = JSON.stringify(PRO) || '', p = lsGet(PROKEY, null);
+  if(!p || typeof p !== 'object' || (p.email && typeof p.email !== 'string') || (p.gift && typeof p.gift !== 'string')) p = null;
+  if(JSON.stringify(p) === was || !(p || isPro())) return;
+  PRO = p || {}; PRO_NEW = true; seenPro = true;   // moving the page around here is not someone looking at the offer
+  HUSH = true; try{ renderPro(); }finally{ HUSH = false; }
+}
+window.addEventListener('storage', function(e){ if(e.key === KEY){ adopt(); settle(); } else if(e.key === PROKEY || e.key === null){ adoptPro(); settle(); } });
+window.addEventListener('pageshow', function(e){ if(e.persisted){ adopt(); if(lsGet(PROKEY, null)) adoptPro(); settle(); } });   // nothing stored may only mean the browser refused to save it
+['input', 'change', 'click'].forEach(function(n){ window.addEventListener(n, guard, true); });
+window.addEventListener('keydown', adopt, true);
+window.addEventListener('pointerdown', function(){ PRESSED = true; }, true);
+[['click', 0], ['pointerup', 400], ['pointercancel', 400]].forEach(function(x){ window.addEventListener(x[0], function(){ setTimeout(function(){ PRESSED = false; settle(); }, x[1]); }, true); });   // never redraw between press and click
+document.addEventListener('focusout', function(){ setTimeout(settle, 0); });
 
 /* ---------- boot ---------- */
 if(S.text.trim()) reparse('boot');   // keeps hand edits made to these same rows
