@@ -786,6 +786,38 @@ function drain(){
   setTimeout(function(){ SENDING = false; drain(); }, 700);
 }
 function trackOnce(name){ if(HUSH || ONCE[name]) return; ONCE[name] = 1; track(name); }
+/* ---------- unified funnel (marketing/FUNNEL_STANDARD.md, 12-06): extra u-* events next to the ones above, each once per tab;
+   every one also goes out as "<event>.mail" (this tab came in on a letter code fg### / fgb#### or its -s pass-on) or "<event>.web".
+   Own data = their own analysis (pasted, a file, or typed rows), never the sample. u-size-<band> counts jobs in the job log (what the
+   free line counts; jobs saved from the sample are marked demo and left out); the highest band sent is kept in fg.u.size and every
+   band between it and a new one is sent once. ---------- */
+var U_ONCE = {}, U_SZ = null, U_MAIL = /^(fgl|fgs|fgbl|fgbs)$/.test(SRC), U_SELF = SRC.indexOf('selftest') === 0;
+var U_BANDS = [[1, '1'], [2, '2'], [3, '3-5'], [6, '6-10'], [11, '11-20'], [21, '21-50'], [51, '51+']];
+function uSend(n){ track(n); if(!U_SELF) track(n + (U_MAIL ? '.mail' : '.web')); }
+function uOnce(n){ if(HUSH || U_ONCE[n]) return; U_ONCE[n] = 1; uSend(n); }
+function uSize(c){
+  if(U_SELF || HUSH) return;
+  var k = -1; U_BANDS.forEach(function(b, i){ if(c >= b[0]) k = i; });
+  if(U_SZ === null){ U_SZ = -1; try{ var h = parseInt(localStorage.getItem('fg.u.size'), 10); if(h >= 0 && h < U_BANDS.length) U_SZ = h; }catch(e){} }
+  if(k <= U_SZ) return;
+  for(var i = U_SZ + 1; i <= k; i++) uSend('u-size-' + U_BANDS[i][1]);
+  U_SZ = k; try{ localStorage.setItem('fg.u.size', String(k)); }catch(e){}
+}
+function uToday(){ var d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+/* the day own data was first seen here (fg.u.day); opening the page on a later day with own data still saved is u-return */
+function uDay(own, atLoad){
+  if(U_SELF) return;
+  try{
+    var t = parseInt(localStorage.getItem('fg.u.day'), 10);
+    if(!own){ if(atLoad) localStorage.removeItem('fg.u.day'); return; }
+    if(!(t > 0)) localStorage.setItem('fg.u.day', String(uToday()));
+    else if(atLoad && t < uToday()) uOnce('u-return');
+  }catch(e){}
+}
+function uRows(){ return !S.demo && S.rows.some(function(r){ return +r.qty > 0; }); }   // their own analysis is on the page
+function uJobs(){ return S.jobs.filter(function(j){ return !j.demo; }).length; }
+function uSaved(){ return uRows() || uJobs() > 0 || S.grids.length > 0; }
+function uExport(){ if(!S.demo) uOnce('u-export'); }   // the sample doesn't count
 
 /* ---------- state ---------- */
 var CUR_OK = {USD:1,EUR:1,GBP:1,CAD:1,AUD:1,CHF:1,JPY:1,CNY:1,BRL:1,PLN:1,SEK:1,NOK:1,DKK:1,CZK:1,INR:1};
@@ -994,6 +1026,7 @@ function compute(){
   return FG.compare(S.rows, S.their, S.mine, rate > 0 ? rate : 0, S.minFee);
 }
 function renderSlip(){
+  if(ACTED && uRows()){ uOnce('u-start'); uDay(true, false); }   // they put their own analysis in (this view, by hand)
   R = compute();
   var rate = +S.rate, body = '';
   if(!R){
@@ -1020,6 +1053,7 @@ function renderSlip(){
     $('barAmt').textContent = n1(a.weighted) + ' wtd'; $('barRate').textContent = '';
   } else {
     if(ACTED) trackOnce('result-shown');
+    if(ACTED && !S.demo) uOnce('u-result');
     $('slipK').textContent = 'Their grid pays'; $('slipBig').textContent = money(R.theirAmount);
     body += '<p class="line">That is <span class="hi"><b>' + rateFmt(R.effRate) + '</b></span> per ' + unitW() + ' in the file, at a full rate of ' + rateFmt(rate) + '.</p>';
     body += '<p class="line" style="font-size:16px">' + n0(a.raw) + ' ' + unitWs() + ' counted as ' + n1(a.weighted) + ' (' + pc(a.share) + ').' + (S.demo ? ' Example grids.' : '') + (R.belowMin ? ' Below your minimum fee of ' + money(R.minFee) + '.' : '') + (st === 'edited' ? ' Counts changed by hand.' : '') + '</p>';
@@ -1139,19 +1173,21 @@ function fmtRate(x, c){ try{ return new Intl.NumberFormat('en-US', {style:'curre
 function fmtCur(x, c){ try{ return new Intl.NumberFormat('en-US', {style:'currency', currency:c}).format(x); }catch(e){ return c + ' ' + x.toFixed(2); } }
 function saveJob(){
   if(!R || !(+S.rate > 0)){ say('Enter your rate first.'); return; }
-  if(!isPro() && S.jobs.length >= FREE_JOBS){ track('pro-limit'); }
+  if(!isPro() && S.jobs.length >= FREE_JOBS){ track('pro-limit'); uOnce('u-wall'); }
   var c = poResult(), d = new Date();
   S.jobs.push({date: d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2), agency: ($('gName') && $('gName').value.trim()) || (S.their.saved ? S.their.name : ''), ref: S.msg.po.trim(), cur: S.cur,
                raw: R.their.raw, weighted: Math.round(R.their.weighted * 100) / 100, amount: Math.round(R.theirAmount * 100) / 100, amountTxt: money(R.theirAmount),
                po: c ? c.po : '', poTxt: c ? money(c.po) : '', verdict: c ? c.verdict : '', unit: S.unit, rate: +S.rate});
+  if(S.demo) S.jobs[S.jobs.length - 1].demo = true;   // a job saved from the sample is not their data (u-size leaves it out)
   save(); renderJobs(); track('job-saved');
+  if(!S.demo){ uSize(uJobs()); uDay(true, false); }
   say(!isPro() && S.jobs.length > FREE_JOBS ? 'Saved. Free shows the last ' + FREE_JOBS + ' jobs; Pro shows all.' : 'Saved to the job log.');
 }
 function csv(){
-  if(!isPro()){ track('pro-limit'); say('CSV export is part of Pro.'); $('proSec').scrollIntoView({behavior:'smooth'}); return; }
+  if(!isPro()){ track('pro-limit'); uOnce('u-wall'); say('CSV export is part of Pro.'); $('proSec').scrollIntoView({behavior:'smooth'}); return; }
   var head = ['date','agency','po_or_project','unit','raw_count','weighted','rate','currency','amount_by_their_grid','po_amount','po_check'];
   var lines = [head.join(',')].concat(S.jobs.map(function(j){ return [j.date, j.agency, j.ref, j.unit, j.raw, j.weighted, j.rate, j.cur, j.amount, j.po, j.verdict].map(function(v){ v = String(v == null ? '' : v); if(/^[=+\-@]/.test(v) && isNaN(+v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }));
-  download('fuzzy-grid-jobs.csv', lines.join('\n'), 'text/csv'); track('csv-export');
+  download('fuzzy-grid-jobs.csv', lines.join('\n'), 'text/csv'); track('csv-export'); uExport();
 }
 function download(name, text, type){ var b = new Blob([text], {type:type}), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 
@@ -1161,7 +1197,7 @@ function saveGrid(){
   var name = ($('gName').value || '').trim();
   if(!name){ say('Type the agency name first.'); $('gName').focus(); return; }
   var i = -1; S.grids.forEach(function(g, k){ if(g.name.toLowerCase() === name.toLowerCase()) i = k; });
-  if(i < 0 && !isPro() && S.grids.length >= FREE_GRIDS){ track('pro-limit'); say('Free keeps ' + FREE_GRIDS + ' agency grids. Pro keeps all of them.'); $('proSec').scrollIntoView({behavior:'smooth'}); return; }
+  if(i < 0 && !isPro() && S.grids.length >= FREE_GRIDS){ track('pro-limit'); uOnce('u-wall'); say('Free keeps ' + FREE_GRIDS + ' agency grids. Pro keeps all of them.'); $('proSec').scrollIntoView({behavior:'smooth'}); return; }
   var g = {name: name, mode: S.their.mode || 'pay', pct: clone(S.their.pct), internalAsFuzzy: !!S.their.internalAsFuzzy};
   if(i >= 0 && !sameGrid(S.grids[i], g) && !confirm('Replace the saved grid "' + S.grids[i].name + '"? Its old percentages will be gone.')) return;
   if(i >= 0) S.grids[i] = g; else S.grids.push(g);
@@ -1255,9 +1291,9 @@ $('mGrid').addEventListener('click', function(){ S.msg.kind = 'grid'; save(); re
 $('btnCopy').addEventListener('click', function(){
   var t = $('msgOut').value;
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ say('Copied. Paste it into your email.'); }, function(){ $('msgOut').select(); document.execCommand && document.execCommand('copy'); say('Copied.'); });
-  if(MSG_REAL){ act(); track('msg-copied'); track('msg-' + S.msg.kind); }   // only a real letter, not a hint
+  if(MSG_REAL){ act(); track('msg-copied'); track('msg-' + S.msg.kind); uExport(); }   // only a real letter, not a hint
 });
-$('btnPrint').addEventListener('click', function(){ track('print'); window.print(); });
+$('btnPrint').addEventListener('click', function(){ track('print'); uExport(); window.print(); });
 $('bar').addEventListener('click', function(){ $('slip').scrollIntoView({behavior:'smooth'}); });
 $('btnBuy').addEventListener('click', function(){ track('buy-click'); });
 $('btnUnlock').addEventListener('click', unlock);
@@ -1310,7 +1346,7 @@ document.addEventListener('click', function(e){
     case 'blk-one': S.blockMode = 'one'; reparse('quiet'); save(); renderAll(); break;
     case 'blk-sum': S.blockMode = 'sum'; reparse('quiet'); save(); renderAll(); break;
     case 'delgrid': delGrid(); break;
-    case 'backup': if(!isPro()){ track('pro-limit'); say('The backup file is part of Pro.'); $('proSec').scrollIntoView({behavior:'smooth'}); break; } download('fuzzy-grid-backup.json', JSON.stringify({fg: S, saved: new Date().toISOString()}), 'application/json'); track('backup'); break;
+    case 'backup': if(!isPro()){ track('pro-limit'); uOnce('u-wall'); say('The backup file is part of Pro.'); $('proSec').scrollIntoView({behavior:'smooth'}); break; } download('fuzzy-grid-backup.json', JSON.stringify({fg: S, saved: new Date().toISOString()}), 'application/json'); track('backup'); uExport(); break;
     case 'prolink': track('pro-limit'); break;
   }
 });
@@ -1354,10 +1390,12 @@ if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src 
   if(VIA_EV) track('via-' + VIA_EV);
   if(UNSHARE) track('unshare-' + UNSHARE);
   if(af) track('aff-' + af);
+  uDay(uSaved(), true); if(uJobs()) uSize(uJobs());   // u-return, and the band of jobs saved before this visit
   if(q.get('bought') === '1' && !isPro()) setTimeout(function(){ $('proSec').scrollIntoView(); $('proKey').focus(); }, 400);
   if(via.indexOf('selftest') === 0 && q.get('fire') === 'all'){   // live check only: every event once, plus its .selftest copy
     ['tool-start','analysis-parsed','result-shown','po-checked','po-short','msg-copied','print','job-saved','pro-view','pro-limit','buy-click','pro-unlocked','pro-gift',
-     'pro-notfound','sample-loaded','xml-loaded','manual-mode','grid-edited','grid-saved','csv-export','parse-mismatch'].forEach(function(n){ track(n); });
+     'pro-notfound','sample-loaded','xml-loaded','manual-mode','grid-edited','grid-saved','csv-export','parse-mismatch',
+     'u-start','u-result','u-export','u-wall','u-return','u-size-1','u-size-2','u-size-3-5','u-size-6-10','u-size-11-20','u-size-21-50','u-size-51+'].forEach(function(n){ track(n); });
   }
 })();
 /* ---------- paid pass-on links (11-30; the same block in 15 tools, only its last line differs) ----------
