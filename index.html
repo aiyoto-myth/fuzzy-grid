@@ -227,20 +227,20 @@ Total              80     1,000      6,000"></textarea>
     <div class="cols">
       <div>
         <h2 id="hPro">Fuzzy Grid Pro</h2>
-        <div class="price"><span id="priceTxt">$15</span> <span style="font-size:18px">once</span></div>
+        <div class="price"><span id="priceTxt">$5</span> <span style="font-size:18px">a month, first month free</span></div>
         <ul>
           <li><b>Every agency's grid, saved by name.</b> Pick it in one tap when their next PO lands. Free keeps three.</li>
           <li><b>What each agency really pays.</b> Every check you save, averaged per agency: per word in the file and as a share of your rate. The number to bring to a rate talk. Free counts the last 3 jobs.</li>
           <li><b>Full job log</b> with PO numbers, PO checks, monthly totals and a CSV export.</li>
           <li><b>Backup file</b> to move everything to another computer.</li>
         </ul>
-        <p>No account, no subscription. Pay once, unlock with the email you paid with.</p>
+        <p>No account. Cancel any time on Whop; cancel before the free month is up and you pay nothing. Unlock with the email you paid with.</p>
       </div>
       <div>
         <p id="proState"></p>
-        <a class="btn" id="btnBuy" href="#" rel="noopener">Get Pro</a>
+        <a class="btn" id="btnBuy" href="#" rel="noopener">Get Pro: first month free</a>
         <p style="margin-top:6px;font-size:14px">Secure checkout by Whop, a payment company. Card, Apple Pay or PayPal. You get a receipt.</p>
-        <label for="proKey"><b>Already bought? Enter the email you paid with, or a gift code.</b></label>
+        <label for="proKey"><b>Already have Pro? Enter the email you paid with, or a gift code.</b></label>
         <div class="row" style="margin-top:6px"><input type="email" id="proKey" placeholder="you@example.com or gift code" style="flex:1 1 220px"><button class="btn ghost" id="btnUnlock">Unlock Pro</button></div>
         <p id="proMsg" aria-live="polite"></p>
       </div>
@@ -727,9 +727,9 @@ var FG = (function(){
 var SITE = 'https://samsbench.com/fuzzy-grid/';
 var APP_KEY = 'fuzzy-grid';
 var VERIFY_URL = 'https://app-bizz-api.whop.site/api/verify';
-var CHECKOUT_HOME = 'https://whop.com/checkout/ch_HmNbKjjACYKNntv/';      // one-time, returns to SITE?bought=1#proSec
-var CHECKOUT_PLAN = 'https://whop.com/checkout/plan_XjpC7M40gaZJs';      // same price; used with ?a=<affiliate>
-var PRICE = '$15';
+var CHECKOUT_HOME = 'https://whop.com/checkout/ch_yWpGHBq8GfgpVHQ/';      // 12-16 user: first month free, then $5/month (plan_5aeisUFecJsIf; was $15 one-time plan_XjpC7M40gaZJs, its buyers stay Pro); returns to SITE?bought=1#proSec
+var CHECKOUT_PLAN = 'https://whop.com/checkout/plan_5aeisUFecJsIf';      // same monthly plan; used with ?a=<affiliate>
+var PRICE = '$5';
 /* 11-25 (attack fix #6, user approved): gift codes are checked by app-bizz-api; their fingerprints are no longer in this
    page, so they can't be cracked offline. build.py writes them to gift_hashes.json for the server (apps/_whop-api/sync_gifts.py).
    giftAsk(h) asks the server once; GIFT keeps the old call sites working. */
@@ -859,6 +859,17 @@ function readState(s){
 }
 var S = readState(lsGet(KEY, null));
 var PRO = lsGet(PROKEY, null);
+/* 12-16 user: Pro is now monthly, so an email unlock is re-checked once a week; a cancelled or lapsed plan stops being Pro.
+   A failed check (offline, server down) keeps Pro. Gift codes are not re-checked. Old one-time buyers stay valid on the server. */
+function recheckPro(){
+  if(!PRO || typeof PRO.email !== 'string' || Date.now() - (+PRO.checked || 0) < 7 * 864e5) return;
+  try{ fetch(VERIFY_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({app:APP_KEY, email:PRO.email})})
+    .then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+      if(!j || !j.ok || !PRO || typeof PRO.email !== 'string') return;
+      if(j.valid){ PRO.checked = Date.now(); lsSet(PROKEY, PRO); }
+      else { PRO = null; try{ localStorage.removeItem(PROKEY); }catch(e){} track('pro-lapsed'); renderAll(); }
+    }).catch(function(){}); }catch(e){}
+}
 function isPro(){ return !!(PRO && (PRO.email || PRO.gift)); }
 function save(){ UNSAVED = !lsSet(KEY, S); RAW = rawNow(); }
 
@@ -1214,7 +1225,7 @@ function delGrid(){
 function renderPro(){
   $('priceTxt').textContent = PRICE;
   if(isPro()){ $('proState').innerHTML = '<span class="ok">Pro is unlocked on this browser. Thank you!</span>'; $('btnBuy').style.display = 'none'; }
-  else $('btnBuy').style.display = '', $('proState').innerHTML = /[?&]bought=1/.test(location.search) ? '<span class="ok">Thanks for buying! Enter the email you paid with to unlock.</span>' : '';
+  else $('btnBuy').style.display = '', $('proState').innerHTML = /[?&]bought=1/.test(location.search) ? '<span class="ok">Thanks! Enter the email you paid with to unlock.</span>' : '';
   var aff = ''; try{ aff = (new URLSearchParams(location.search).get('a') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
     if(aff) lsSet('fg.aff', {a: aff, t: Date.now()}); else { var s = lsGet('fg.aff', null); if(s && s.a && Date.now() - s.t < 60 * 864e5) aff = String(s.a).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40); } }catch(e){}   // 11-30: kept 60 days
   $('btnBuy').href = aff && CHECKOUT_PLAN ? CHECKOUT_PLAN + '?a=' + encodeURIComponent(aff) : CHECKOUT_HOME;
@@ -1238,7 +1249,7 @@ function unlock(){
     .then(function(j){
       if(!j || !j.ok) throw new Error('bad reply');
       unlocking = false;
-      if(j && j.ok && j.valid){ PRO = {email:v.toLowerCase()}; lsSet(PROKEY, PRO); track('pro-unlocked'); msg.textContent = ''; renderAll(); say('Pro unlocked. Thank you!'); }
+      if(j && j.ok && j.valid){ PRO = {email:v.toLowerCase(), checked:Date.now()}; lsSet(PROKEY, PRO); track('pro-unlocked'); msg.textContent = ''; renderAll(); say('Pro unlocked. Thank you!'); }
       else { track('pro-notfound'); msg.innerHTML = '<span class="err">No purchase found for that email. Use the exact email from your Whop receipt.</span>'; }
     }).catch(function(){ unlocking = false; msg.innerHTML = '<span class="err">Couldn\'t reach the checker right now. Check your connection, or wait a few minutes and try again.</span>'; });
 }
@@ -1382,6 +1393,7 @@ document.addEventListener('focusout', function(){ setTimeout(settle, 0); });
 /* ---------- boot ---------- */
 if(S.text.trim()) reparse('boot');   // keeps hand edits made to these same rows
 renderAll();
+recheckPro();
 try{ var seenPro = false; new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting && !seenPro && !isPro()){ seenPro = true; track('pro-view'); } }); }).observe($('proSec')); }catch(e){}
 if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://' + GC_CODE + '.goatcounter.com/count'); document.head.appendChild(gs); }
 (function(){
