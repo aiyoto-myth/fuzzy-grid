@@ -1116,7 +1116,8 @@ function renderSlip(){
     else if(Math.abs(R.gap) >= 0.005){
       if(R.gap > 0){
         body += '<p class="line">Your grid: <b>' + money(R.myAmount) + '</b>. Their grid costs you <b>' + money(R.gap) + '</b> on this job (' + pc(R.gapPct) + ').</p>';
-        body += '<div class="ask">On this job, their grid pays what yours does at a base rate of <b class="num">' + rateFmt(R.neededRate) + '</b> (+' + pc(R.raisePct) + '). One job is one sample; the job log averages this per agency.</div>';
+        if(R.their.weighted > 0) body += '<div class="ask">On this job, their grid pays what yours does at a base rate of <b class="num">' + rateFmt(R.neededRate) + '</b> (+' + pc(R.raisePct) + '). One job is one sample; the job log averages this per agency.</div>';
+        else body += '<div class="ask">Their grid counts 0 weighted ' + unitWs() + ' on this job, so raising the base rate alone will not match yours. Ask for a minimum fee or a paid match rate.</div>';
       } else {
         body += '<p class="line">Your grid: <b>' + money(R.myAmount) + '</b>. Their grid pays <b>' + money(-R.gap) + '</b> more than yours on this job.</p>';
       }
@@ -1185,7 +1186,8 @@ function buildMsg0(){
   if(R.gap > 0.005){
     g += 'For this job I would need ' + money(R.myAmount) + '. That is my rate of ' + rateFmt(rate) + ' with these match rates:\n';
     bandsShown().forEach(function(b){ var p = S.mine.mode === 'discount' ? 100 - S.mine.pct[b] : S.mine.pct[b]; g += '- ' + EM[b] + ': ' + p + '% of the rate\n'; });
-    g += '\nOr, if your grid has to stay as it is, ' + rateFmt(R.neededRate) + ' a ' + u + ' as the base rate for this job comes to the same. Let me know which works better for you.\n\nBest,\n' + me;
+    if(R.their.weighted > 0) g += '\nOr, if your grid has to stay as it is, ' + rateFmt(R.neededRate) + ' a ' + u + ' as the base rate for this job comes to the same. Let me know which works better for you.\n\nBest,\n' + me;
+    else g += '\nSince your grid counts 0 weighted ' + unitWs() + ' on this job, a minimum fee of ' + money(R.myAmount) + ' or paid match rates would cover it. Let me know what works for you.\n\nBest,\n' + me;
   } else g += 'That works for me. Happy to go ahead.\n\nBest,\n' + me;
   MSG_REAL = true;
   return g;
@@ -1244,7 +1246,7 @@ function csv(){
   var lines = [head.join(',')].concat(S.jobs.map(function(j){ return [j.date, j.agency, j.ref, j.unit, j.raw, j.weighted, j.rate, j.cur, j.amount, j.po, j.verdict].map(function(v){ v = String(v == null ? '' : v); if(/^[=+\-@\t\r]/.test(v) && isNaN(+v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }));
   download('fuzzy-grid-jobs.csv', lines.join('\n'), 'text/csv'); track('csv-export'); uExport();
 }
-function download(name, text, type){ var b = new Blob([text], {type:type}), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+function download(name, text, type){ var b = new Blob([text], {type:type}), url = URL.createObjectURL(b), a = document.createElement('a'); a.href = url; a.download = name; a.hidden = true; a.setAttribute('aria-hidden', 'true'); a.tabIndex = -1; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); }, 500); }
 
 /* ---------- grids: save / pick ---------- */
 function sameGrid(x, y){ return (x.mode === 'discount') === (y.mode === 'discount') && !!x.internalAsFuzzy === !!y.internalAsFuzzy && FG.BAND_IDS.every(function(b){ return +x.pct[b] === +y.pct[b]; }); }
@@ -1311,7 +1313,7 @@ function copyBreakdown(){
   if(rate > 0){
     out.push('Full rate: ' + rateFmt(rate) + '/' + unitW());
     out.push('Agency grid pays: ' + money(R.theirAmount) + ' (' + rateFmt(R.effRate) + '/' + unitW() + ' effective)');
-    if(ready('mine')) out.push('Your grid pays: ' + money(R.myAmount) + (R.gap > 0.005 ? ' (gap: ' + money(R.gap) + '; equivalent base rate: ' + rateFmt(R.neededRate) + ')' : ''));
+    if(ready('mine')) out.push('Your grid pays: ' + money(R.myAmount) + (R.gap > 0.005 ? ' (gap: ' + money(R.gap) + (R.their.weighted > 0 ? '; equivalent base rate: ' + rateFmt(R.neededRate) : '') + ')' : ''));
     var c = poResult();
     if(c) out.push('PO amount: ' + money(c.po) + ' (' + (c.verdict === 'short' ? 'SHORT ' + money(c.diff) : c.verdict === 'over' ? money(-c.diff) + ' higher' : 'matches') + ')');
   }
