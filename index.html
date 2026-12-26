@@ -12,6 +12,7 @@
 <meta property="og:url" content="https://samsbench.com/fuzzy-grid/">
 <meta property="og:image" content="https://samsbench.com/fuzzy-grid/og.png">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='1' y='1' width='26' height='26' rx='5' fill='%2318202e'/%3E%3Cg fill='%23f4efe4'%3E%3Crect x='5' y='5' width='8' height='8' rx='1'/%3E%3Crect x='15' y='5' width='8' height='8' rx='1' opacity='.55'/%3E%3Crect x='5' y='15' width='8' height='8' rx='1' opacity='.75'/%3E%3C/g%3E%3Cpath d='M15 23 L23 15' stroke='%23c4302b' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;600;700&family=Fraunces:opsz,wght@9..144,700;9..144,900&display=swap" rel="stylesheet">
@@ -112,7 +113,11 @@ s.pen::after{content:"";position:absolute;left:-3px;right:-3px;top:52%;height:2.
 #proSec ul{padding-left:20px}
 #proSec .btn{background:var(--hi);border-color:var(--hi);color:var(--ink)}
 #proSec .btn.ghost{background:transparent;color:#f4efe4;border-color:#f4efe4}
-#proSec input{border-color:#56608a}
+#proSec input{border-color:#56608a;background:#fff;color:var(--ink)}
+#proSec input::placeholder{color:#5e6675}
+.demobar{background:#fff4cc;border:1.5px solid #b58105;border-radius:12px;padding:10px 14px;margin-top:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:15px}
+.demobar[hidden]{display:none!important}
+.hero .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 #proSec .cols{display:grid;grid-template-columns:1.2fr 1fr;gap:24px}
 #proSec .ok{color:#a7e3b1;font-weight:700}
 #proSec .err{color:#ffb4b4;font-weight:700}
@@ -142,10 +147,13 @@ footer{padding:26px 0 90px;font-size:14px;color:var(--ink2)}
   th,td{padding:5px 3px}
 }
 @media print{
-  body{background:#fff}
-  .top,.hero,#c1,#c2,#proSec,.faq,footer,#bar,.noprint,#msgCard{display:none!important}
-  .grid{display:block}
-  .slip{position:static;border:0}
+  body{background:#fff;color:#000}
+  .top,.hero,.demobar,#c1,#c2,#proSec,.faq,footer,#bar,.noprint,#msgCard,#jobsCard{display:none!important}
+  .grid{display:block;margin-top:0}
+  .slip{position:static;border:1px solid #888;border-radius:0}
+  .slip .head{background:#fff!important;color:#000!important;border-bottom:2px solid #000}
+  .po-input-row{display:none!important}
+  .stamp{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 </head>
@@ -160,7 +168,16 @@ footer{padding:26px 0 90px;font-size:14px;color:var(--ink2)}
     <h1>What does this fuzzy grid really pay you?</h1>
     <p>Paste the match analysis from Trados, memoQ, Phrase or any CAT tool. See your real per-word rate under the agency's grid, the base rate that would make it fair, and whether the PO adds up.</p>
     <p class="priv">Runs in your browser. Your analysis is never uploaded.</p>
+    <div class="acts">
+      <button class="btn pen" id="heroSample" type="button">Load realistic sample</button>
+      <a class="btn ghost" href="#c1" id="heroPaste">Paste my analysis</a>
+    </div>
   </section>
+
+  <div class="demobar" id="demoBar" hidden>
+    <span><b>Sample analysis loaded</b> (9,230 words, sample PO short by $64.17) — edit any number to test, or start with your own job.</span>
+    <button class="btn sm" id="btnClearSample" type="button">Clear sample &amp; start mine</button>
+  </div>
 
   <div class="grid">
     <main>
@@ -176,8 +193,9 @@ Repetitions         5        60        300
 Total              80     1,000      6,000"></textarea>
         <div class="row" style="margin-top:10px">
           <label class="btn ghost sm" for="xmlFile" style="cursor:pointer">Open .xml report</label><input type="file" id="xmlFile" accept=".xml,.htm,.html,.csv,.txt,text/*" hidden>
-          <button class="btn ghost sm" id="btnSample">Try a sample</button>
-          <button class="btn ghost sm" id="btnManual">Type the numbers</button>
+          <button class="btn ghost sm" id="btnSample" type="button">Load realistic sample</button>
+          <button class="btn ghost sm" id="btnManual" type="button">Type the numbers</button>
+          <button class="btn ghost sm" id="btnClear" type="button" hidden>Clear</button>
           <span class="sp" style="flex:1"></span>
           <span class="seg" role="group" aria-label="Count by"><button id="uWords" aria-pressed="true">Words</button><button id="uChars" aria-pressed="false">Characters</button></span>
         </div>
@@ -228,20 +246,22 @@ Total              80     1,000      6,000"></textarea>
       <div>
         <h2 id="hPro">Fuzzy Grid Pro</h2>
         <div class="price"><span id="priceTxt">$5</span> <span style="font-size:18px">a month, first month free</span></div>
+        <p style="margin:10px 0 8px"><b>Free forever:</b> unlimited CAT analyses, rate-gap math, PO checks, PM messages, up to 3 saved agency grids and the last 3 jobs.</p>
+        <p style="margin:0 0 6px"><b>Pro unlocks:</b></p>
         <ul>
-          <li><b>Every agency's grid, saved by name.</b> Pick it in one tap when their next PO lands. Free keeps three.</li>
-          <li><b>What each agency really pays.</b> Every check you save, averaged per agency: per word in the file and as a share of your rate. The number to bring to a rate talk. Free counts the last 3 jobs.</li>
-          <li><b>Full job log</b> with PO numbers, PO checks, monthly totals and a CSV export.</li>
+          <li><b>Every agency's grid, saved by name.</b> Pick it in one tap when their next PO lands.</li>
+          <li><b>What each agency really pays.</b> Every check you save, averaged per agency: per word in the file and as a share of your rate. The number to bring to a rate talk.</li>
+          <li><b>Full job log</b> with PO numbers, PO checks, monthly totals and CSV export.</li>
           <li><b>Backup file</b> to move everything to another computer.</li>
         </ul>
-        <p>No account. Cancel any time on Whop; cancel before the free month is up and you pay nothing. Unlock with the email you paid with.</p>
+        <p>No account. Cancel any time on Whop (30-day refunds); cancel before the free month is up and you pay nothing. Unlock with the email you paid with.</p>
       </div>
       <div>
         <p id="proState"></p>
-        <a class="btn" id="btnBuy" href="#" rel="noopener">Get Pro: first month free</a>
+        <a class="btn" id="btnBuy" href="#" target="_blank" rel="noopener noreferrer">Get Pro: first month free</a>
         <p style="margin-top:6px;font-size:14px">Secure checkout by Whop, a payment company. Card, Apple Pay or PayPal. You get a receipt.</p>
         <label for="proKey"><b>Already have Pro? Enter the email you paid with, or a gift code.</b></label>
-        <div class="row" style="margin-top:6px"><input type="email" id="proKey" placeholder="you@example.com or gift code" style="flex:1 1 220px"><button class="btn ghost" id="btnUnlock">Unlock Pro</button></div>
+        <div class="row" style="margin-top:6px"><input type="text" id="proKey" autocomplete="email" placeholder="you@example.com or gift code" style="flex:1 1 220px"><button class="btn ghost" id="btnUnlock">Unlock Pro</button></div>
         <p id="proMsg" aria-live="polite"></p>
       </div>
     </div>
@@ -256,7 +276,7 @@ Total              80     1,000      6,000"></textarea>
     <details><summary>Are the example grids a standard?</summary><p>No. They are examples to start from. Type the agency's exact percentages from their grid and your own from your rate card.</p></details>
   </section>
 
-  <footer>Fuzzy Grid is a small tool by <a href="https://samsbench.com/">samsbench</a>. It does arithmetic on the numbers you give it; check them against your PO and contract before you send anything.<p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a></p></footer>
+  <footer>Fuzzy Grid is a small tool by <a href="https://samsbench.com/">samsbench</a>. It does arithmetic on the numbers you give it; check them against your PO and contract before you send anything.<p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a> · <a href="https://samsbench.com/">All tools at samsbench.com</a></p></footer>
 </div>
 
 <button id="bar" aria-label="Show result"><span>Their grid pays</span><span class="num" id="barAmt">—</span><span class="sp"></span><span class="num" id="barRate"></span></button>
@@ -696,7 +716,7 @@ var FG = (function(){
   }
   // Their grid vs your grid on the same analysis, at your base rate.
   function compare(rows, their, mine, rate, minFee){
-    rate = +rate || 0; minFee = +minFee || 0;
+    rate = Math.max(0, +rate || 0); minFee = Math.max(0, +minFee || 0);
     var a = apply(rows, their, rate), b = apply(rows, mine, rate);
     var ta = a.amount, mb = Math.max(b.amount, minFee);   // the minimum fee is yours; the agency's grid is what the PO should show
     return {
@@ -956,7 +976,7 @@ function renderRows(){
          '<td><button class="btn ghost sm" data-del="' + i + '" aria-label="Remove ' + esc(r.label) + '">×</button></td></tr>';
   });
   var sum = S.rows.reduce(function(s, r){ return s + (+r.qty || 0); }, 0);
-  h += '</tbody><tfoot><tr><th>Sum of bands</th><th></th><th class="r num">' + n0(sum) + '</th><th></th></tr></tfoot></table></div><div id="chk"></div>';
+  h += '</tbody><tfoot><tr><th>Sum of bands</th><th class="r num">' + n0(sum) + '</th><th></th></tr></tfoot></table></div><div id="chk"></div>';
   h += '<div class="row" style="margin-top:6px"><button class="btn ghost sm" data-act="addrow">Add a band</button></div>';
   if(p && p.warnings && p.warnings.length) h += '<p class="note">' + esc(p.warnings.join(' ')) + '</p>';
   box.innerHTML = h;
@@ -1088,8 +1108,8 @@ function renderSlip(){
   });
   body += '</tbody><tfoot><tr><th>Weighted</th><th class="r num wc">' + n0(R.their.raw) + '</th><th class="r num">' + n1(R.their.weighted) + '</th><th class="r num">' + n1(R.mine.weighted) + '</th></tr></tfoot></table></div>';
   // PO check
-  body += '<div style="margin-top:14px;border-top:1px dashed var(--rule);padding-top:12px" class="noprintx"><label><b>Check the PO:</b> the amount on it <input type="number" id="poAmt" step="0.01" min="0" inputmode="decimal" value="' + esc(S.po) + '" placeholder="e.g. 612.40"></label><div id="poOut"></div></div>';
-  body += '<div class="row noprint" style="margin-top:12px"><button class="btn ghost sm" data-act="savejob">Save to job log</button></div>';
+  body += '<div style="margin-top:14px;border-top:1px dashed var(--rule);padding-top:12px" class="noprintx"><label class="po-input-row"><b>Check the PO:</b> the amount on it <input type="number" id="poAmt" step="0.01" min="0" inputmode="decimal" value="' + esc(S.po) + '" placeholder="e.g. 612.40"></label><div id="poOut"></div></div>';
+  body += '<div class="row noprint" style="margin-top:12px"><button class="btn ghost sm" data-act="savejob">Save to job log</button><button class="btn ghost sm" data-act="copybd">Copy breakdown</button></div>';
   $('slipBody').innerHTML = body;
   renderPO();
   renderMsg();
@@ -1197,7 +1217,7 @@ function saveJob(){
 function csv(){
   if(!isPro()){ track('pro-limit'); uOnce('u-wall'); say('CSV export is part of Pro.'); $('proSec').scrollIntoView({behavior:'smooth'}); return; }
   var head = ['date','agency','po_or_project','unit','raw_count','weighted','rate','currency','amount_by_their_grid','po_amount','po_check'];
-  var lines = [head.join(',')].concat(S.jobs.map(function(j){ return [j.date, j.agency, j.ref, j.unit, j.raw, j.weighted, j.rate, j.cur, j.amount, j.po, j.verdict].map(function(v){ v = String(v == null ? '' : v); if(/^[=+\-@]/.test(v) && isNaN(+v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }));
+  var lines = [head.join(',')].concat(S.jobs.map(function(j){ return [j.date, j.agency, j.ref, j.unit, j.raw, j.weighted, j.rate, j.cur, j.amount, j.po, j.verdict].map(function(v){ v = String(v == null ? '' : v); if(/^[=+\-@\t\r]/.test(v) && isNaN(+v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }));
   download('fuzzy-grid-jobs.csv', lines.join('\n'), 'text/csv'); track('csv-export'); uExport();
 }
 function download(name, text, type){ var b = new Blob([text], {type:type}), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500); }
@@ -1254,10 +1274,41 @@ function unlock(){
     }).catch(function(){ unlocking = false; msg.innerHTML = '<span class="err">Couldn\'t reach the checker right now. Check your connection, or wait a few minutes and try again.</span>'; });
 }
 
+function copyBreakdown(){
+  if(!R){ say('Paste an analysis first.'); return; }
+  var rate = +S.rate, out = [];
+  out.push('Fuzzy Grid breakdown (' + n0(R.their.raw) + ' ' + unitWs() + ')');
+  S.rows.forEach(function(r, i){
+    if(!(+r.qty)) return;
+    var t = R.their.lines[i], m = R.mine.lines[i];
+    out.push('- ' + r.label + ': ' + n0(t.qty) + ' | Agency ' + t.pct + '% (' + n1(t.weighted) + ') | Yours ' + m.pct + '% (' + n1(m.weighted) + ')');
+  });
+  out.push('Weighted total: Agency ' + n1(R.their.weighted) + ' (' + pc(R.their.share) + ') | Yours ' + n1(R.mine.weighted));
+  if(rate > 0){
+    out.push('Full rate: ' + rateFmt(rate) + '/' + unitW());
+    out.push('Agency grid pays: ' + money(R.theirAmount) + ' (' + rateFmt(R.effRate) + '/' + unitW() + ' effective)');
+    if(ready('mine')) out.push('Your grid pays: ' + money(R.myAmount) + (R.gap > 0.005 ? ' (gap: ' + money(R.gap) + '; equivalent base rate: ' + rateFmt(R.neededRate) + ')' : ''));
+    var c = poResult();
+    if(c) out.push('PO amount: ' + money(c.po) + ' (' + (c.verdict === 'short' ? 'SHORT ' + money(c.diff) : c.verdict === 'over' ? money(-c.diff) + ' higher' : 'matches') + ')');
+  }
+  var txt = out.join('\n');
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function(){ say('Breakdown copied.'); }, function(){ var ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); say('Breakdown copied.'); }catch(e){ say('Copy failed.'); } ta.remove(); });
+  if(!S.demo) uExport();
+}
+function clearAnalysis(focusPaste){
+  S.demo = false; S.text = ''; S.rows = []; S.src = ''; S.total = null; S.col = null; S.ambiguous = false; S.why = ''; S.blockMode = ''; S.fromPO = ''; S.poSig = ''; S.rowsEdited = false; S.rowsText = ''; S.po = '';
+  if(S.msg.po === 'PO-4821') S.msg.po = '';
+  if(S.their.name === 'From the pasted PO') S.their = preset('agency');
+  lastParse = null; save(); renderAll();
+  if(focusPaste){ $('c1').scrollIntoView({behavior:'smooth'}); $('paste').focus(); }
+}
+
 /* ---------- render all ---------- */
 function renderAll(){
   $('paste').value = S.text; $('rate').value = S.rate; $('cur').value = S.cur; $('minFee').value = S.minFee;
   $('uWords').setAttribute('aria-pressed', S.unit === 'words'); $('uChars').setAttribute('aria-pressed', S.unit === 'chars'); $('unitWord').textContent = unitW();
+  if($('demoBar')) $('demoBar').hidden = !S.demo;
+  if($('btnClear')) $('btnClear').hidden = !(S.text.trim() || S.rows.length);
   renderRows(); renderGrids(); renderSlip(); renderJobs(); renderPro();
 }
 function soft(){ save(); renderSlip(); }   // recompute without rebuilding the inputs being typed in
@@ -1267,10 +1318,13 @@ var started = false;
 function start(){ if(!started){ started = true; track('tool-start'); } }
 var pasteT;
 $('paste').addEventListener('input', function(){
+  var wasDemo = S.demo;
   act(); S.demo = false; S.text = this.value; S.col = null; S.blockMode = '';
+  if(wasDemo){ S.po = ''; if(S.msg.po === 'PO-4821') S.msg.po = ''; }
   clearTimeout(pasteT); pasteT = setTimeout(function(){
     pasteT = 0; adopt(); S.demo = false; S.text = $('paste').value; S.col = null; S.blockMode = '';   // another tab may have saved during the pause
-    reparse('fresh'); save(); $('rate').value = S.rate; $('cur').value = S.cur; renderRows(); renderGrids(); renderSlip(); settle();
+    if(wasDemo){ S.po = ''; if(S.msg.po === 'PO-4821') S.msg.po = ''; }
+    reparse('fresh'); save(); $('rate').value = S.rate; $('cur').value = S.cur; if($('demoBar')) $('demoBar').hidden = true; if($('btnClear')) $('btnClear').hidden = !(S.text.trim() || S.rows.length); renderRows(); renderGrids(); renderSlip(); settle();
   }, 250);
 });
 $('xmlFile').addEventListener('change', function(){
@@ -1283,13 +1337,25 @@ $('xmlFile').addEventListener('change', function(){
       var d = new DOMParser().parseFromString(t, 'text/html');
       t = Array.prototype.map.call(d.querySelectorAll('tr'), function(tr){ return Array.prototype.map.call(tr.children, function(td){ return td.textContent.trim(); }).join('\t'); }).join('\n');
     }
-    act(); S.demo = false; S.text = t; S.col = null; S.blockMode = ''; reparse('fresh'); track(S.src === 'trados-xml' ? 'xml-loaded' : 'file-loaded'); save(); renderAll();
+    act(); if(S.demo){ S.po = ''; if(S.msg.po === 'PO-4821') S.msg.po = ''; } S.demo = false; S.text = t; S.col = null; S.blockMode = ''; reparse('fresh'); track(S.src === 'trados-xml' ? 'xml-loaded' : 'file-loaded'); save(); renderAll();
     if(!S.rows.length) say('No match bands found in that file.');
   };
   rd.readAsText(f); this.value = '';
 });
-$('btnSample').addEventListener('click', function(){ start(); S.demo = true; S.text = SAMPLE; S.col = null; S.blockMode = ''; S.fromPO = ''; reparse('quiet'); if(!(+S.rate > 0)) S.rate = '0.10'; track('sample-loaded'); save(); renderAll(); });
-$('btnManual').addEventListener('click', function(){ act(); S.demo = false; manualRows(); track('manual-mode'); save(); renderAll(); });
+function loadSample(){
+  start(); S.demo = true; S.text = SAMPLE; S.col = null; S.blockMode = ''; S.fromPO = ''; S.poSig = '';
+  reparse('quiet');
+  if(!(+S.rate > 0)) S.rate = '0.10';
+  if(!S.po) S.po = '580.00';
+  if(!S.msg.po) S.msg.po = 'PO-4821';
+  S.msg.kind = 'po';
+  track('sample-loaded'); save(); renderAll();
+}
+$('btnSample').addEventListener('click', loadSample);
+$('heroSample').addEventListener('click', function(){ loadSample(); $('slip').scrollIntoView({behavior:'smooth'}); });
+$('btnClearSample').addEventListener('click', function(){ clearAnalysis(true); say('Sample cleared. Paste your own analysis.'); });
+$('btnClear').addEventListener('click', function(){ clearAnalysis(true); say('Cleared.'); });
+$('btnManual').addEventListener('click', function(){ act(); if(S.demo){ S.po = ''; if(S.msg.po === 'PO-4821') S.msg.po = ''; } S.demo = false; manualRows(); track('manual-mode'); save(); renderAll(); });
 function setUnit(u){ if(S.unit === u) return; S.unit = u; S.col = null; if(S.text.trim()) reparse('quiet'); save(); renderAll(); }
 $('uWords').addEventListener('click', function(){ setUnit('words'); });
 $('uChars').addEventListener('click', function(){ setUnit('chars'); });
@@ -1313,7 +1379,7 @@ $('proKey').addEventListener('keydown', function(e){ if(e.key === 'Enter') unloc
 document.addEventListener('input', function(e){
   var t = e.target, d = t.dataset || {};
   if(d.qty != null){ var r = S.rows[+d.qty]; if(r){ r.qty = Math.max(0, +t.value || 0); edited(); save(); renderSlip(); var sumEl = t.closest('table').querySelector('tfoot .num'); if(sumEl) sumEl.textContent = n0(S.rows.reduce(function(s, x){ return s + (+x.qty || 0); }, 0)); renderCheck(); } return; }
-  if(d.pct){ act(); var p = d.pct.split(':'); S[p[0]].confirmed = true; S[p[0]].pct[p[1]] = t.value === '' ? 0 : Math.max(0, +t.value); S[p[0]].name = 'Custom'; S[p[0]].saved = false; trackOnce('grid-edited'); soft(); return; }
+  if(d.pct){ act(); var p = d.pct.split(':'); S[p[0]].confirmed = true; S[p[0]].pct[p[1]] = t.value === '' ? 0 : Math.max(0, +t.value || 0); S[p[0]].name = 'Custom'; S[p[0]].saved = false; trackOnce('grid-edited'); soft(); return; }
   if(t.id === 'poAmt'){ act(); S.po = t.value; save(); renderPO(); $('msgOut').value = buildMsg(); return; }
 });
 document.addEventListener('change', function(e){
@@ -1353,6 +1419,7 @@ document.addEventListener('click', function(e){
     case 'addrow': S.rows.push({label:'Other', kind:'new', band:'new', qty:0}); edited(); save(); renderRows(); renderGrids(); break;
     case 'savegrid': saveGrid(); break;
     case 'savejob': saveJob(); break;
+    case 'copybd': copyBreakdown(); break;
     case 'csv': csv(); break;
     case 'blk-one': S.blockMode = 'one'; reparse('quiet'); save(); renderAll(); break;
     case 'blk-sum': S.blockMode = 'sum'; reparse('quiet'); save(); renderAll(); break;
