@@ -18,10 +18,11 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;600;700&family=Fraunces:opsz,wght@9..144,700;9..144,900&display=swap" rel="stylesheet">
 <style>
 :root{
-  --paper:#f4efe4; --card:#fffdf7; --ink:#18202e; --ink2:#3d4656; --rule:#d6ccb6; --rule2:#e8e0cd;
-  --pen:#c4302b; --penInk:#ffffff; --ok:#1d6f45; --hi:#ffe35a; --blue:#1f4fa8; --focus:#1d4ed8;
+  --paper:#f4efe4; --card:#fffdf7; --ink:#18202e; --ink2:#2c3545; --rule:#d6ccb6; --rule2:#e8e0cd; --fieldBorder:#7a7365;
+  --pen:#b52622; --penHover:#961f1b; --penInk:#ffffff; --ok:#18633d; --hi:#ffe35a; --blue:#1b4899; --focus:#1d4ed8; --focusDark:#ffe35a;
 }
 *{box-sizing:border-box}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
 h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.12;margin:0}
@@ -32,30 +33,41 @@ a{color:inherit}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#proSec :focus-visible,.slip .head :focus-visible,#bar:focus-visible{outline-color:var(--focusDark)}
+.skip-link{position:absolute;left:-9999px;top:8px;z-index:100;background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:8px;border:2px solid var(--hi);font-weight:700;text-decoration:none}
+.skip-link:focus{left:12px}
 .mono,.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
 .wrap{max-width:1180px;margin:0 auto;padding:0 16px}
-.top{display:flex;align-items:center;gap:10px;padding:14px 0}
+.top{display:flex;align-items:center;gap:10px;padding:10px 0}
 .top b{font-family:Fraunces,Georgia,serif;font-size:21px;font-weight:900}
 .top svg{flex:none}
 .top .sp{flex:1}
-.top a.pro{font-weight:700;text-decoration:none;border:2px solid var(--ink);border-radius:999px;padding:3px 14px}
+.top a.pro{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-decoration:none;border:2px solid var(--ink);border-radius:999px;padding:0 16px;transition:background-color .12s ease,color .12s ease}
+.top a.pro:hover{background:var(--ink);color:var(--paper)}
 .hero{padding:14px 0 6px}
 .hero p{font-size:18px;margin:12px 0 0;max-width:40em}
-.hero .priv{font-size:15px;margin-top:8px}
+.hero .priv{font-size:15px;margin-top:8px;color:var(--ink2)}
 .grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start;margin-top:22px}
 .card{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:18px}
 .card + .card{margin-top:18px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.btn{border:2px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:10px;padding:8px 14px;font-weight:700;text-decoration:none;display:inline-block}
+.btn{border:2px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:10px;padding:8px 14px;min-height:44px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background-color .12s ease,border-color .12s ease,color .12s ease}
+.btn:hover{background:#29354a;border-color:#29354a}
 .btn.ghost{background:transparent;color:var(--ink)}
-.btn.sm{padding:5px 10px;font-size:14px;border-width:1.5px}
+.btn.ghost:hover{background:rgba(24,32,46,.08)}
+.btn.sm{padding:6px 11px;min-height:40px;font-size:14px;border-width:1.5px}
 .btn.pen{background:var(--pen);border-color:var(--pen);color:var(--penInk)}
-textarea{width:100%;min-height:150px;border:1.5px solid var(--rule);border-radius:10px;padding:10px;background:#fff;font:14px/1.45 "IBM Plex Mono",monospace;resize:vertical}
-input[type=number],input[type=text],input[type=email],select{border:1.5px solid var(--rule);border-radius:8px;padding:6px 8px;background:#fff;min-width:0}
+.btn.pen:hover{background:var(--penHover);border-color:var(--penHover)}
+.file-btn{position:relative;cursor:pointer}
+.file-btn:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+textarea{width:100%;min-height:150px;border:1.5px solid var(--fieldBorder);border-radius:10px;padding:10px;background:#fff;font:14px/1.45 "IBM Plex Mono",monospace;resize:vertical}
+input[type=number],input[type=text],input[type=email],select{border:1.5px solid var(--fieldBorder);border-radius:8px;padding:6px 8px;min-height:40px;background:#fff;min-width:0}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);cursor:pointer}
 input[type=number]{width:96px}
-label.tog{display:inline-flex;gap:6px;align-items:center}
+label.tog{display:inline-flex;gap:6px;align-items:center;min-height:40px}
 .seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:9px;overflow:hidden}
-.seg button{border:0;background:transparent;padding:5px 12px;font-weight:600}
+.seg button{border:0;background:transparent;padding:6px 12px;min-height:40px;font-weight:600}
+.seg button:hover:not([aria-pressed=true]){background:rgba(24,32,46,.08)}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 table{border-collapse:collapse;width:100%}
 th,td{padding:6px 6px;border-bottom:1px solid var(--rule2);text-align:left;vertical-align:middle}
@@ -96,6 +108,7 @@ s.pen::after{content:"";position:absolute;left:-3px;right:-3px;top:52%;height:2.
 .ask{border-left:4px solid var(--pen);padding:6px 0 6px 12px;margin:12px 0}
 .bd{font-size:14px;margin-top:6px}
 .bd td,.bd th{padding:4px 4px}
+.bd tfoot td,.bd tfoot th,.rows tfoot td,.rows tfoot th{font-weight:700}
 .stamp{display:inline-block;border:3px solid currentColor;border-radius:8px;padding:4px 10px;font:600 15px "IBM Plex Mono",monospace;letter-spacing:.04em;transform:rotate(-3deg);margin-top:6px}
 .stamp.short{color:var(--pen)}
 .stamp.match{color:var(--ok)}
@@ -112,10 +125,12 @@ s.pen::after{content:"";position:absolute;left:-3px;right:-3px;top:52%;height:2.
 #proSec .price{font:600 44px "IBM Plex Mono",monospace;color:var(--hi)}
 #proSec ul{padding-left:20px}
 #proSec .btn{background:var(--hi);border-color:var(--hi);color:var(--ink)}
+#proSec .btn:hover{background:#ffec85;border-color:#ffec85}
 #proSec .btn.ghost{background:transparent;color:#f4efe4;border-color:#f4efe4}
+#proSec .btn.ghost:hover{background:rgba(244,239,228,.12)}
 #proSec input{border-color:#56608a;background:#fff;color:var(--ink)}
-#proSec input::placeholder{color:#5e6675}
-.demobar{background:#fff4cc;border:1.5px solid #b58105;border-radius:12px;padding:10px 14px;margin-top:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:15px}
+#proSec input::placeholder{color:#4b5563}
+.demobar{background:#fff4cc;border:1.5px solid #9a6c04;border-radius:12px;padding:10px 14px;margin-top:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:15px}
 .demobar[hidden]{display:none!important}
 .hero .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 #proSec .cols{display:grid;grid-template-columns:1.2fr 1fr;gap:24px}
@@ -123,18 +138,24 @@ s.pen::after{content:"";position:absolute;left:-3px;right:-3px;top:52%;height:2.
 #proSec .err{color:#ffb4b4;font-weight:700}
 .faq{margin:34px 0}
 .faq details{border-bottom:1px solid var(--rule);padding:10px 0}
-.faq summary{font-weight:700;cursor:pointer}
+.faq summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
 footer{padding:26px 0 90px;font-size:14px;color:var(--ink2)}
 #toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;display:none;z-index:9;max-width:90vw}
+.bar-dock{display:none}
 #bar{display:none}
 @media (max-width:900px){
   .grid{grid-template-columns:minmax(0,1fr)}
 
   #proSec .cols{grid-template-columns:1fr}
   .fields{grid-template-columns:1fr 1fr}
-  #bar{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:var(--paper);padding:10px 14px;gap:10px;align-items:center;z-index:8;border:0;width:100%;text-align:left}
+  .bar-dock{display:block;position:fixed;left:0;right:0;bottom:0;z-index:8}
+  #bar{display:flex;background:var(--ink);color:var(--paper);padding:10px 14px;min-height:48px;gap:10px;align-items:center;border:0;width:100%;text-align:left}
   #bar .num{font-size:17px}
   #bar .sp{flex:1}
+}
+@media (max-width:768px){
+  .btn.sm,.seg button,input[type=number],input[type=text],input[type=email],select,.rows td select,label.tog{min-height:44px}
+  footer a{display:inline-block;padding:6px 2px}
 }
 @media (max-width:520px){
   .rows td input[type=number]{width:84px}
@@ -148,7 +169,7 @@ footer{padding:26px 0 90px;font-size:14px;color:var(--ink2)}
 }
 @media print{
   body{background:#fff;color:#000}
-  .top,.hero,.demobar,#c1,#c2,#proSec,.faq,footer,#bar,.noprint,#msgCard,#jobsCard{display:none!important}
+  .top,.hero,.demobar,#c1,#c2,#proSec,.faq,footer,.bar-dock,#bar,.noprint,#msgCard,#jobsCard{display:none!important}
   .grid{display:block;margin-top:0}
   .slip{position:static;border:1px solid #888;border-radius:0}
   .slip .head{background:#fff!important;color:#000!important;border-bottom:2px solid #000}
@@ -158,12 +179,14 @@ footer{padding:26px 0 90px;font-size:14px;color:var(--ink2)}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to main content</a>
 <div class="wrap">
   <header class="top">
     <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="5" fill="#18202e"/><g fill="#f4efe4"><rect x="5" y="5" width="8" height="8" rx="1"/><rect x="15" y="5" width="8" height="8" rx="1" opacity=".55"/><rect x="5" y="15" width="8" height="8" rx="1" opacity=".75"/></g><path d="M15 23 L23 15" stroke="#c4302b" stroke-width="3" stroke-linecap="round"/></svg>
     <b>Fuzzy Grid</b><span class="sp"></span><a class="pro" href="#proSec">Pro</a>
   </header>
 
+  <main id="main">
   <section class="hero">
     <h1>What does this fuzzy grid really pay you?</h1>
     <p>Paste the match analysis from Trados, memoQ, Phrase or any CAT tool. See your real per-word rate under the agency's grid, the base rate that would make it fair, and whether the PO adds up.</p>
@@ -180,7 +203,7 @@ footer{padding:26px 0 90px;font-size:14px;color:var(--ink2)}
   </div>
 
   <div class="grid">
-    <main>
+    <div class="grid-main">
       <section class="card" id="c1" aria-labelledby="h1s">
         <h2 id="h1s"><span class="n">1</span>Paste the analysis</h2>
         <p class="note" style="margin:6px 0 10px">Copy the table from the analysis report (HTML, Excel, PDF or the PO email) and paste it here, or open a Trados Studio analysis report (.xml).</p>
@@ -192,12 +215,12 @@ Repetitions         5        60        300
 ...
 Total              80     1,000      6,000"></textarea>
         <div class="row" style="margin-top:10px">
-          <label class="btn ghost sm" for="xmlFile" style="cursor:pointer">Open .xml report</label><input type="file" id="xmlFile" accept=".xml,.htm,.html,.csv,.txt,text/*" hidden>
+          <label class="btn ghost sm file-btn">Open .xml report<input type="file" id="xmlFile" class="sr-only" accept=".xml,.htm,.html,.csv,.txt,text/*"></label>
           <button class="btn ghost sm" id="btnSample" type="button">Load realistic sample</button>
           <button class="btn ghost sm" id="btnManual" type="button">Type the numbers</button>
           <button class="btn ghost sm" id="btnClear" type="button" hidden>Clear</button>
           <span class="sp" style="flex:1"></span>
-          <span class="seg" role="group" aria-label="Count by"><button id="uWords" aria-pressed="true">Words</button><button id="uChars" aria-pressed="false">Characters</button></span>
+          <span class="seg" role="group" aria-label="Count by"><button type="button" id="uWords" aria-pressed="true">Words</button><button type="button" id="uChars" aria-pressed="false">Characters</button></span>
         </div>
         <div id="rowsBox" style="margin-top:14px"></div>
       </section>
@@ -215,23 +238,23 @@ Total              80     1,000      6,000"></textarea>
         <div id="gridBox" style="margin-top:14px"></div>
       </section>
 
-    </main>
+    </div>
 
-    <aside>
+    <aside aria-label="Result breakdown, message and job log">
       <div class="slip" id="slip" aria-live="polite">
         <div class="head"><div class="k" id="slipK">Their grid pays</div><div class="big" id="slipBig">—</div></div>
         <div class="body" id="slipBody"></div>
       </div>
       <section class="card noprint" id="msgCard" style="margin-top:18px" aria-labelledby="hMsg">
         <h2 id="hMsg">Message to the project manager</h2>
-        <div class="seg msgtabs" role="group" aria-label="Message type"><button id="mPO" aria-pressed="true">Fix the PO</button><button id="mGrid" aria-pressed="false">Counter-offer the grid</button></div>
+        <div class="seg msgtabs" role="group" aria-label="Message type"><button type="button" id="mPO" aria-pressed="true">Fix the PO</button><button type="button" id="mGrid" aria-pressed="false">Counter-offer the grid</button></div>
         <div class="fields">
           <label>PM's first name<input type="text" id="fPM" placeholder="Anna"></label>
           <label>PO or project no.<input type="text" id="fPO" placeholder="PO-10293"></label>
           <label>Your name<input type="text" id="fMe" placeholder="Your name"></label>
         </div>
         <textarea id="msgOut" aria-label="Message" spellcheck="true"></textarea>
-        <div class="row" style="margin-top:8px"><button class="btn" id="btnCopy">Copy message</button><button class="btn ghost" id="btnPrint">Print the breakdown</button></div>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn" id="btnCopy">Copy message</button><button type="button" class="btn ghost" id="btnPrint">Print the breakdown</button></div>
       </section>
       <section class="card noprint" id="jobsCard" style="margin-top:18px" aria-labelledby="hJobs">
         <h2 id="hJobs">Job log</h2>
@@ -257,11 +280,11 @@ Total              80     1,000      6,000"></textarea>
         <p>No account. Cancel any time on Whop (30-day refunds); cancel before the free month is up and you pay nothing. Unlock with the email you paid with.</p>
       </div>
       <div>
-        <p id="proState"></p>
+        <p id="proState" aria-live="polite"></p>
         <a class="btn" id="btnBuy" href="#" target="_blank" rel="noopener noreferrer">Get Pro: first month free</a>
         <p style="margin-top:6px;font-size:14px">Secure checkout by Whop, a payment company. Card, Apple Pay or PayPal. You get a receipt.</p>
         <label for="proKey"><b>Already have Pro? Enter the email you paid with, or a gift code.</b></label>
-        <div class="row" style="margin-top:6px"><input type="text" id="proKey" autocomplete="email" placeholder="you@example.com or gift code" style="flex:1 1 220px"><button class="btn ghost" id="btnUnlock">Unlock Pro</button></div>
+        <div class="row" style="margin-top:6px"><input type="text" id="proKey" autocomplete="email" placeholder="you@example.com or gift code" style="flex:1 1 220px"><button type="button" class="btn ghost" id="btnUnlock">Unlock Pro</button></div>
         <p id="proMsg" aria-live="polite"></p>
       </div>
     </div>
@@ -275,12 +298,13 @@ Total              80     1,000      6,000"></textarea>
     <details><summary>What about internal fuzzy matches?</summary><p>Trados lists them separately ("Internal fuzzy"). Each grid has a switch: price them like TM fuzzies, or as new words. Many translators argue for new words; many agencies use the fuzzy rate.</p></details>
     <details><summary>Are the example grids a standard?</summary><p>No. They are examples to start from. Type the agency's exact percentages from their grid and your own from your rate card.</p></details>
   </section>
+  </main>
 
   <footer>Fuzzy Grid is a small tool by <a href="https://samsbench.com/">samsbench</a>. It does arithmetic on the numbers you give it; check them against your PO and contract before you send anything.<p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a> · <a href="https://samsbench.com/">All tools at samsbench.com</a></p></footer>
 </div>
 
-<button id="bar" aria-label="Show result"><span>Their grid pays</span><span class="num" id="barAmt">—</span><span class="sp"></span><span class="num" id="barRate"></span></button>
-<div id="toast" role="status"></div>
+<aside class="bar-dock" aria-label="Quick result summary"><button type="button" id="bar" aria-label="Show result"><span>Their grid pays</span><span class="num" id="barAmt">—</span><span class="sp"></span><span class="num" id="barRate"></span></button></aside>
+<div id="toast" role="status" aria-atomic="true"></div>
 
 <script>
 /*CORE-START*/
@@ -968,16 +992,16 @@ function renderRows(){
     h += '</select> column as ' + unitWs() + '.</div>';
   }
   if(S.src === 'trados-xml') h += '<p class="note" style="margin:0 0 6px">Read from a Trados Studio analysis report.</p>';
-  h += '<div class="tw"><table class="rows"><thead><tr><th>In the report</th><th class="r">' + (S.unit === 'chars' ? 'Characters' : 'Words') + '</th><th></th></tr></thead><tbody>';
+  h += '<div class="tw"><table class="rows"><thead><tr><th scope="col">In the report</th><th scope="col" class="r">' + (S.unit === 'chars' ? 'Characters' : 'Words') + '</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>';
   S.rows.forEach(function(r, i){
     h += '<tr><td><div class="lab">' + esc(r.label) + (r.kind === 'ifuzzy' ? ' <span class="note">(internal)</span>' : '') + '</div><label class="pa">priced as <select data-band="' + i + '" aria-label="Band for ' + esc(r.label) + '">';
     FG.BANDS.forEach(function(b){ h += '<option value="' + b.id + '"' + (b.id === r.band ? ' selected' : '') + '>' + esc(BAND_SHORT[b.id]) + '</option>'; });
     h += '</select></label></td><td class="r"><input type="number" min="0" step="1" data-qty="' + i + '" value="' + (r.qty || 0) + '" aria-label="' + esc(r.label) + ' count"></td>' +
-         '<td><button class="btn ghost sm" data-del="' + i + '" aria-label="Remove ' + esc(r.label) + '">×</button></td></tr>';
+         '<td><button type="button" class="btn ghost sm" data-del="' + i + '" aria-label="Remove ' + esc(r.label) + '">×</button></td></tr>';
   });
   var sum = S.rows.reduce(function(s, r){ return s + (+r.qty || 0); }, 0);
-  h += '</tbody><tfoot><tr><th>Sum of bands</th><th class="r num">' + n0(sum) + '</th><th></th></tr></tfoot></table></div><div id="chk"></div>';
-  h += '<div class="row" style="margin-top:6px"><button class="btn ghost sm" data-act="addrow">Add a band</button></div>';
+  h += '</tbody><tfoot><tr><th scope="row">Sum of bands</th><td class="r num">' + n0(sum) + '</td><td></td></tr></tfoot></table></div><div id="chk" aria-live="polite"></div>';
+  h += '<div class="row" style="margin-top:6px"><button type="button" class="btn ghost sm" data-act="addrow">Add a band</button></div>';
   if(p && p.warnings && p.warnings.length) h += '<p class="note">' + esc(p.warnings.join(' ')) + '</p>';
   box.innerHTML = h;
   renderCheck();
@@ -1032,7 +1056,7 @@ function gridSelect(which){
 }
 function renderGrids(){
   var hasIf = S.rows.some(function(r){ return r.kind === 'ifuzzy'; });
-  var h = '<div class="tw"><table class="gridtab"><thead><tr><th>Band</th><th>Agency\'s grid<br>' + gridSelect('their') + '</th><th>Your grid<br>' + gridSelect('mine') + '</th></tr></thead><tbody>';
+  var h = '<div class="tw"><table class="gridtab"><thead><tr><th scope="col">Band</th><th scope="col">Agency\'s grid<br>' + gridSelect('their') + '</th><th scope="col">Your grid<br>' + gridSelect('mine') + '</th></tr></thead><tbody>';
   bandsShown().forEach(function(b){
     h += '<tr><td>' + esc(BAND_LABEL[b]) + '</td>';
     ['their','mine'].forEach(function(w){ h += '<td class="pc"><input type="number" min="0" max="300" step="1" data-pct="' + w + ':' + b + '" value="' + S[w].pct[b] + '" aria-label="' + (w === 'their' ? 'Agency' : 'Your') + ' percent for ' + esc(BAND_LABEL[b]) + '"><span>%</span></td>'; });
@@ -1044,7 +1068,7 @@ function renderGrids(){
     h += '</tr>';
   }
   h += '</tbody></table></div><p class="note" style="margin:8px 0 0">Type the numbers the way the agency\'s grid writes them: percent of the rate paid, or percent discount (switch above each column). The example grids are only starting points.</p>';
-  h += '<div class="row" style="margin-top:10px"><input type="text" id="gName" placeholder="Agency name" style="flex:1 1 160px" value="' + esc(S.their.saved ? S.their.name : '') + '"><button class="btn ghost sm" data-act="savegrid">Save agency grid</button>' + (S.their.saved ? '<button class="btn ghost sm" data-act="delgrid">Delete saved</button>' : '') +
+  h += '<div class="row" style="margin-top:10px"><input type="text" id="gName" aria-label="Agency name" placeholder="Agency name" style="flex:1 1 160px" value="' + esc(S.their.saved ? S.their.name : '') + '"><button type="button" class="btn ghost sm" data-act="savegrid">Save agency grid</button>' + (S.their.saved ? '<button type="button" class="btn ghost sm" data-act="delgrid">Delete saved</button>' : '') +
        (S.grids.length ? '<span class="note">' + S.grids.length + ' saved' + (isPro() ? '' : ' (free keeps ' + FREE_GRIDS + ')') + '</span>' : '') + '</div>';
   $('gridBox').innerHTML = h;
 }
@@ -1100,16 +1124,16 @@ function renderSlip(){
     $('barAmt').textContent = money(R.theirAmount); $('barRate').textContent = rateFmt(R.effRate) + '/' + (S.unit === 'chars' ? 'ch' : 'wd');
   }
   // breakdown
-  body += '<div class="tw"><table class="bd"><thead><tr><th>Band</th><th class="r wc">' + (S.unit === 'chars' ? 'Chars' : 'Words') + '</th><th class="r">Agency</th><th class="r">Yours</th></tr></thead><tbody>';
+  body += '<div class="tw" tabindex="0" role="region" aria-label="Weighted band breakdown"><table class="bd"><thead><tr><th scope="col">Band</th><th scope="col" class="r wc">' + (S.unit === 'chars' ? 'Chars' : 'Words') + '</th><th scope="col" class="r">Agency</th><th scope="col" class="r">Yours</th></tr></thead><tbody>';
   S.rows.forEach(function(r, i){
     if(!(+r.qty)) return;
     var t = R.their.lines[i], m = R.mine.lines[i];
     body += '<tr><td>' + esc(r.label) + '</td><td class="r num wc">' + n0(t.qty) + '</td><td class="r num">' + t.pct + '%<span class="w"><i class="ar"> → </i>' + n1(t.weighted) + '</span></td><td class="r num">' + m.pct + '%<span class="w"><i class="ar"> → </i>' + n1(m.weighted) + '</span></td></tr>';
   });
-  body += '</tbody><tfoot><tr><th>Weighted</th><th class="r num wc">' + n0(R.their.raw) + '</th><th class="r num">' + n1(R.their.weighted) + '</th><th class="r num">' + n1(R.mine.weighted) + '</th></tr></tfoot></table></div>';
+  body += '</tbody><tfoot><tr><th scope="row">Weighted</th><td class="r num wc">' + n0(R.their.raw) + '</td><td class="r num">' + n1(R.their.weighted) + '</td><td class="r num">' + n1(R.mine.weighted) + '</td></tr></tfoot></table></div>';
   // PO check
-  body += '<div style="margin-top:14px;border-top:1px dashed var(--rule);padding-top:12px" class="noprintx"><label class="po-input-row"><b>Check the PO:</b> the amount on it <input type="number" id="poAmt" step="0.01" min="0" inputmode="decimal" value="' + esc(S.po) + '" placeholder="e.g. 612.40"></label><div id="poOut"></div></div>';
-  body += '<div class="row noprint" style="margin-top:12px"><button class="btn ghost sm" data-act="savejob">Save to job log</button><button class="btn ghost sm" data-act="copybd">Copy breakdown</button></div>';
+  body += '<div style="margin-top:14px;border-top:1px dashed var(--rule);padding-top:12px" class="noprintx"><label class="po-input-row"><b>Check the PO:</b> the amount on it <input type="number" id="poAmt" step="0.01" min="0" inputmode="decimal" value="' + esc(S.po) + '" placeholder="e.g. 612.40"></label><div id="poOut" aria-live="polite"></div></div>';
+  body += '<div class="row noprint" style="margin-top:12px"><button type="button" class="btn ghost sm" data-act="savejob">Save to job log</button><button type="button" class="btn ghost sm" data-act="copybd">Copy breakdown</button></div>';
   $('slipBody').innerHTML = body;
   renderPO();
   renderMsg();
@@ -1168,16 +1192,16 @@ function buildMsg0(){
 }
 
 /* ---------- jobs ---------- */
-var RESTORE = '<label class="btn ghost sm" for="restoreFile" style="cursor:pointer">Restore</label><input type="file" id="restoreFile" accept=".json,application/json" hidden>';   // also on an empty page: that is where a backup from another computer is opened
+var RESTORE = '<label class="btn ghost sm file-btn">Restore<input type="file" id="restoreFile" class="sr-only" accept=".json,application/json"></label>';   // also on an empty page: that is where a backup from another computer is opened
 function renderJobs(){
   var box = $('jobsBox'), h = '';
   if(!S.jobs.length){ box.innerHTML = '<p class="note">No saved jobs yet. After a check, press "Save to job log".</p><div class="row" style="margin-top:10px">' + RESTORE + '<span class="note">a backup file from another computer</span></div>'; return; }
   var shown = isPro() ? S.jobs : S.jobs.slice(-FREE_JOBS);
-  h += '<div class="tw"><table class="jobs"><thead><tr><th>Date</th><th>Agency</th><th>PO</th><th class="r">Their grid</th><th class="r">PO</th><th></th></tr></thead><tbody>';
+  h += '<div class="tw"><table class="jobs"><thead><tr><th scope="col">Date</th><th scope="col">Agency</th><th scope="col">PO</th><th scope="col" class="r">Their grid</th><th scope="col" class="r">PO</th><th scope="col"><span class="sr-only">Delete</span></th></tr></thead><tbody>';
   shown.slice().reverse().forEach(function(j){
     var idx = S.jobs.indexOf(j);
     h += '<tr><td class="num">' + esc(j.date) + '</td><td>' + esc(j.agency || '—') + '</td><td>' + esc(j.ref || '—') + '</td><td class="r num">' + esc(j.amountTxt) + '</td><td class="r num">' + esc(j.poTxt || '—') +
-         (j.verdict === 'short' ? ' <b style="color:var(--pen)">short</b>' : '') + '</td><td><button class="btn ghost sm" data-deljob="' + idx + '" aria-label="Delete job">×</button></td></tr>';
+         (j.verdict === 'short' ? ' <b style="color:var(--pen)">short</b>' : '') + '</td><td><button type="button" class="btn ghost sm" data-deljob="' + idx + '" aria-label="Delete job">×</button></td></tr>';
   });
   h += '</tbody></table></div>';
   if(!isPro() && S.jobs.length > FREE_JOBS) h += '<p class="note">' + (S.jobs.length - FREE_JOBS) + ' older jobs are kept but hidden. <a href="#proSec" data-act="prolink">Pro</a> shows all of them.</p>';
@@ -1185,18 +1209,18 @@ function renderJobs(){
   var tot = {};
   (isPro() ? S.jobs : shown).forEach(function(j){ var k = (j.date || '').slice(0, 7) + ' · ' + (j.agency || '—') + ' · ' + j.cur; tot[k] = (tot[k] || 0) + paid(j); });
   var keys = Object.keys(tot).sort().reverse();
-  if(keys.length){ h += '<p style="margin:12px 0 4px"><b>Totals by month and agency</b> <span class="note">(PO amounts; their grid where no PO was entered)</span></p><div class="tw"><table class="jobs"><tbody>'; keys.forEach(function(k){ var cur = k.split(' · ')[2]; h += '<tr><td>' + esc(k.split(' · ').slice(0, 2).join(' · ')) + '</td><td class="r num">' + esc(fmtCur(tot[k], cur)) + '</td></tr>'; }); h += '</tbody></table></div>'; }
+  if(keys.length){ h += '<p style="margin:12px 0 4px"><b>Totals by month and agency</b> <span class="note">(PO amounts; their grid where no PO was entered)</span></p><div class="tw" tabindex="0" role="region" aria-label="Totals by month and agency"><table class="jobs"><thead><tr><th scope="col">Month · Agency</th><th scope="col" class="r">Total</th></tr></thead><tbody>'; keys.forEach(function(k){ var cur = k.split(' · ')[2]; h += '<tr><td>' + esc(k.split(' · ').slice(0, 2).join(' · ')) + '</td><td class="r num">' + esc(fmtCur(tot[k], cur)) + '</td></tr>'; }); h += '</tbody></table></div>'; }
   // per agency, over every saved job: what their grids really paid per word
   var ag = {};
   (isPro() ? S.jobs : shown).forEach(function(j){ var k = (j.agency || '—') + ' · ' + j.cur + ' · ' + (j.unit === 'chars' ? 'chars' : 'words'); var a = ag[k] = ag[k] || {n:0, raw:0, amt:0, base:0, unit:j.unit}; a.n++; a.raw += +j.raw || 0; a.amt += paid(j); a.base += (+j.raw || 0) * (+j.rate || 0); });
   var ak = Object.keys(ag).sort();
   if(ak.length){
-    h += '<p style="margin:12px 0 4px"><b>What each agency really pays</b></p><div class="tw"><table class="jobs"><thead><tr><th>Agency</th><th class="r">Jobs</th><th class="r">Paid per word / char</th><th class="r">Of the full rate</th></tr></thead><tbody>';
+    h += '<p style="margin:12px 0 4px"><b>What each agency really pays</b></p><div class="tw" tabindex="0" role="region" aria-label="Average pay by agency"><table class="jobs"><thead><tr><th scope="col">Agency</th><th scope="col" class="r">Jobs</th><th scope="col" class="r">Paid per word / char</th><th scope="col" class="r">Of the full rate</th></tr></thead><tbody>';
     ak.forEach(function(k){ var a = ag[k], cur = k.split(' · ')[1]; h += '<tr><td>' + esc(k.split(' · ')[0]) + '</td><td class="r num">' + a.n + '</td><td class="r num">' + esc(a.raw ? fmtRate(a.amt / a.raw, cur) : '—') + '</td><td class="r num">' + (a.base ? pc(a.amt / a.base) : '—') + '</td></tr>'; });
     h += '</tbody></table></div>';
     if(!isPro()) h += '<p class="note">Free counts the last ' + FREE_JOBS + ' jobs. Pro averages every job you save, per agency.</p>';
   }
-  h += '<div class="row" style="margin-top:10px"><button class="btn ghost sm" data-act="csv">Export CSV</button><button class="btn ghost sm" data-act="backup">Backup file</button>' + RESTORE + '</div>';
+  h += '<div class="row" style="margin-top:10px"><button type="button" class="btn ghost sm" data-act="csv">Export CSV</button><button type="button" class="btn ghost sm" data-act="backup">Backup file</button>' + RESTORE + '</div>';
   box.innerHTML = h;
 }
 function paid(j){ return j.po !== '' && j.po != null && !isNaN(+j.po) ? +j.po : (+j.amount || 0); }   // what the PO says, else their grid
