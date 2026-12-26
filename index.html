@@ -809,11 +809,11 @@ var SRC = (function(){ try{
 }catch(e){ return ''; } })();
 var FUNNEL_EV = {'tool-start':1, 'analysis-parsed':1, 'result-shown':1, 'po-checked':1, 'po-short':1, 'msg-copied':1, 'print':1, 'job-saved':1,
                  'pro-view':1, 'pro-limit':1, 'buy-click':1, 'pro-unlocked':1, 'pro-gift':1};
-var ONCE = {}, QUEUE = [], SENDING = false, GC_READY = 0;
+var ONCE = {}, QUEUE = [], SENDING = false, GC_READY = 0, GC_WAIT = 0;
 /* Hits leave one at a time, 700 ms apart: GoatCounter's /count allows 4 requests/second per IP+UA and silently drops the rest (bizz-handbell 11-24). */
 var SKIP = (function(){ try{ return localStorage.getItem('skipgc') === 't'; }catch(e){ return false; } })();   // hand testing: count nothing
 function track(name){
-  if(!GC_CODE || SKIP) return;
+  if(!GC_CODE || SKIP || GC_WAIT > 40 || QUEUE.length >= 200) return;
   try{
     if(SRC.indexOf('selftest') === 0){ QUEUE.push(name + '.' + SRC); drain(); return; }   // self-tests send only the .selftest copy (ledger SELFTEST_SUFFIX_ONLY)
     if(SRC && FUNNEL_EV[name]) QUEUE.push(name + '.' + SRC);
@@ -822,7 +822,10 @@ function track(name){
 }
 function drain(){
   if(SENDING || !QUEUE.length) return;
-  if(!(window.goatcounter && window.goatcounter.count)){ SENDING = true; setTimeout(function(){ SENDING = false; drain(); }, 400); return; }
+  if(!(window.goatcounter && window.goatcounter.count)){
+    if(++GC_WAIT > 40){ QUEUE.length = 0; return; }
+    SENDING = true; setTimeout(function(){ SENDING = false; drain(); }, 400); return;
+  }
   if(!GC_READY){ GC_READY = Date.now(); }
   if(Date.now() - GC_READY < 1500){ SENDING = true; setTimeout(function(){ SENDING = false; drain(); }, 1500 - (Date.now() - GC_READY)); return; }
   var n = QUEUE.shift(); SENDING = true;
@@ -914,8 +917,9 @@ function recheckPro(){
       else { PRO = null; try{ localStorage.removeItem(PROKEY); }catch(e){} track('pro-lapsed'); renderAll(); }
     }).catch(function(){}); }catch(e){}
 }
+var WARNED_SAVE = false;
 function isPro(){ return !!(PRO && (PRO.email || PRO.gift)); }
-function save(){ UNSAVED = !lsSet(KEY, S); RAW = rawNow(); }
+function save(){ UNSAVED = !lsSet(KEY, S); RAW = rawNow(); if(UNSAVED && !WARNED_SAVE){ WARNED_SAVE = true; say('This browser could not save your data. Export or back up your jobs so nothing is lost.'); } }
 
 /* ---------- helpers ---------- */
 function $(id){ return document.getElementById(id); }
@@ -923,7 +927,7 @@ function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'
 
 function money(x){
   var c = S.cur || 'USD', d = c === 'JPY' ? 0 : 2;
-  try{ return new Intl.NumberFormat('en-US', {style:'currency', currency:c, minimumFractionDigits:d, maximumFractionDigits:d}).format(x); }catch(e){ return esc(c) + ' ' + x.toFixed(d); }
+  try{ return new Intl.NumberFormat('en-US', {style:'currency', currency:c, minimumFractionDigits:d, maximumFractionDigits:d}).format(x); }catch(e){ return c + ' ' + x.toFixed(d); }
 }
 function rateFmt(x){   // per-word rates need more decimals than totals
   var c = S.cur || 'USD', d = x >= 10 ? 2 : x >= 1 ? 3 : 4;
@@ -979,7 +983,7 @@ var SAMPLE = ['Type\tSegments\tWords\tCharacters\tPercent', 'Context Match\t14\t
   'New\t301\t4,105\t23,770\t44.5%', 'Total\t633\t9,230\t52,468\t100%'].join('\n');
 
 /* ---------- render: analysis rows ---------- */
-function renderRows(){
+function renderRows(skipSlip){
   var box = $('rowsBox');
   if(!S.rows.length){
     box.innerHTML = S.text.trim() ? '<div class="empty"><b>No match bands found in that text.</b> Paste the table that lists bands like "Repetitions", "100%", "95% - 99%", "No match" with their counts, or <button class="btn ghost sm" data-act="manual">type the numbers</button>.</div>' : '';
@@ -1004,7 +1008,7 @@ function renderRows(){
   h += '<div class="row" style="margin-top:6px"><button type="button" class="btn ghost sm" data-act="addrow">Add a band</button></div>';
   if(p && p.warnings && p.warnings.length) h += '<p class="note">' + esc(p.warnings.join(' ')) + '</p>';
   box.innerHTML = h;
-  renderCheck();
+  renderCheck(skipSlip);
 }
 function checkState(){   // 'ok' | 'mismatch' | 'ambiguous' | 'edited' | 'none'. Only an unedited parse that doesn't add up blocks the money.
   var sum = S.rows.reduce(function(s, r){ return s + (+r.qty || 0); }, 0);
@@ -1014,7 +1018,7 @@ function checkState(){   // 'ok' | 'mismatch' | 'ambiguous' | 'edited' | 'none'.
   if(S.total == null) return 'none';
   return off ? 'mismatch' : 'ok';
 }
-function renderCheck(){
+function renderCheck(skipSlip){
   var el = $('chk'); if(!el) return;
   var sum = S.rows.reduce(function(s, r){ return s + (+r.qty || 0); }, 0), h = '';
   var st = checkState();
@@ -1031,7 +1035,7 @@ function renderCheck(){
   if(p && p.blocks && p.blocks.used !== 'unsure') h += '<p class="note">' + (p.blocks.used === 'summary' || p.blocks.used === 'one' ? 'Found ' + p.blocks.n + ' tables; used the summary once.' : p.blocks.used === 'largest' ? 'Found ' + p.blocks.n + ' tables; used the largest one.' : p.blocks.used === 'sections' ? 'Found ' + p.blocks.n + ' sections (TM / MT / NT); added them up.' : 'Found ' + p.blocks.n + ' tables (one per file); added them up.') + (S.blockMode ? '' : ' <button class="btn ghost sm" data-act="' + (p.blocks.used === 'sum' ? 'blk-one' : 'blk-sum') + '">' + (p.blocks.used === 'sum' ? 'No, use one of them' : 'No, add them all') + '</button>') + '</p>';
   if(S.fromPO) h += '<p class="note"><b>' + esc(S.fromPO) + '</b></p>';
   el.innerHTML = h;
-  renderSlip();
+  if(!skipSlip) renderSlip();
 }
 function ordinal(n){ return n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'); }
 function colHint(j){
@@ -1209,16 +1213,16 @@ function renderJobs(){
   if(!isPro() && S.jobs.length > FREE_JOBS) h += '<p class="note">' + (S.jobs.length - FREE_JOBS) + ' older jobs are kept but hidden. <a href="#proSec" data-act="prolink">Pro</a> shows all of them.</p>';
   // monthly totals per agency
   var tot = {};
-  (isPro() ? S.jobs : shown).forEach(function(j){ var k = (j.date || '').slice(0, 7) + ' · ' + (j.agency || '—') + ' · ' + j.cur; tot[k] = (tot[k] || 0) + paid(j); });
+  (isPro() ? S.jobs : shown).forEach(function(j){ var m = (j.date || '').slice(0, 7), agName = j.agency || '—', k = m + '\u0000' + agName + '\u0000' + j.cur; if(!tot[k]) tot[k] = {label: m + ' · ' + agName, cur: j.cur, sum: 0}; tot[k].sum += paid(j); });
   var keys = Object.keys(tot).sort().reverse();
-  if(keys.length){ h += '<p style="margin:12px 0 4px"><b>Totals by month and agency</b> <span class="note">(PO amounts; their grid where no PO was entered)</span></p><div class="tw" tabindex="0" role="region" aria-label="Totals by month and agency"><table class="jobs"><thead><tr><th scope="col">Month · Agency</th><th scope="col" class="r">Total</th></tr></thead><tbody>'; keys.forEach(function(k){ var cur = k.split(' · ')[2]; h += '<tr><td>' + esc(k.split(' · ').slice(0, 2).join(' · ')) + '</td><td class="r num">' + esc(fmtCur(tot[k], cur)) + '</td></tr>'; }); h += '</tbody></table></div>'; }
+  if(keys.length){ h += '<p style="margin:12px 0 4px"><b>Totals by month and agency</b> <span class="note">(PO amounts; their grid where no PO was entered)</span></p><div class="tw" tabindex="0" role="region" aria-label="Totals by month and agency"><table class="jobs"><thead><tr><th scope="col">Month · Agency</th><th scope="col" class="r">Total</th></tr></thead><tbody>'; keys.forEach(function(k){ var t = tot[k]; h += '<tr><td>' + esc(t.label) + '</td><td class="r num">' + esc(fmtCur(t.sum, t.cur)) + '</td></tr>'; }); h += '</tbody></table></div>'; }
   // per agency, over every saved job: what their grids really paid per word
   var ag = {};
-  (isPro() ? S.jobs : shown).forEach(function(j){ var k = (j.agency || '—') + ' · ' + j.cur + ' · ' + (j.unit === 'chars' ? 'chars' : 'words'); var a = ag[k] = ag[k] || {n:0, raw:0, amt:0, base:0, unit:j.unit}; a.n++; a.raw += +j.raw || 0; a.amt += paid(j); a.base += (+j.raw || 0) * (+j.rate || 0); });
+  (isPro() ? S.jobs : shown).forEach(function(j){ var agName = j.agency || '—', k = agName + '\u0000' + j.cur + '\u0000' + (j.unit === 'chars' ? 'chars' : 'words'); var a = ag[k] = ag[k] || {name:agName, cur:j.cur, n:0, raw:0, amt:0, base:0, unit:j.unit}; a.n++; a.raw += +j.raw || 0; a.amt += paid(j); a.base += (+j.raw || 0) * (+j.rate || 0); });
   var ak = Object.keys(ag).sort();
   if(ak.length){
     h += '<p style="margin:12px 0 4px"><b>What each agency really pays</b></p><div class="tw" tabindex="0" role="region" aria-label="Average pay by agency"><table class="jobs"><thead><tr><th scope="col">Agency</th><th scope="col" class="r">Jobs</th><th scope="col" class="r">Paid per word / char</th><th scope="col" class="r">Of the full rate</th></tr></thead><tbody>';
-    ak.forEach(function(k){ var a = ag[k], cur = k.split(' · ')[1]; h += '<tr><td>' + esc(k.split(' · ')[0]) + '</td><td class="r num">' + a.n + '</td><td class="r num">' + esc(a.raw ? fmtRate(a.amt / a.raw, cur) : '—') + '</td><td class="r num">' + (a.base ? pc(a.amt / a.base) : '—') + '</td></tr>'; });
+    ak.forEach(function(k){ var a = ag[k]; h += '<tr><td>' + esc(a.name) + '</td><td class="r num">' + a.n + '</td><td class="r num">' + esc(a.raw ? fmtRate(a.amt / a.raw, a.cur) : '—') + '</td><td class="r num">' + (a.base ? pc(a.amt / a.base) : '—') + '</td></tr>'; });
     h += '</tbody></table></div>';
     if(!isPro()) h += '<p class="note">Free counts the last ' + FREE_JOBS + ' jobs. Pro averages every job you save, per agency.</p>';
   }
@@ -1283,10 +1287,13 @@ function unlock(){
   if(unlocking) return;
   if(!v){ msg.innerHTML = '<span class="err">Type the email you paid with, or your gift code.</span>'; return; }
   if(v.indexOf('@') < 0){
+    if(!window.crypto || !crypto.subtle){ msg.innerHTML = '<span class="err">This browser can\'t check codes. Try another browser.</span>'; return; }
+    unlocking = true; msg.textContent = 'Checking…';
     sha256(v.replace(/[\s-]+/g, '').toUpperCase()).then(function(hx){ return giftAsk(hx).then(function(){ return hx; }); }).then(function(hx){
+      unlocking = false;
       if(GIFT.indexOf(hx) >= 0){ PRO = {gift: hx.slice(0, 12)}; lsSet(PROKEY, PRO); track('pro-gift'); track('gift-' + hx.slice(0, 8)); msg.textContent = ''; renderAll(); say('Pro unlocked. Enjoy!'); }
       else { msg.innerHTML = '<span class="err">That code doesn\'t match. Check the spelling, or use the email you paid with.</span>'; }
-    }, function(){ msg.innerHTML = '<span class="err">Couldn\'t check that code right now. It may be fine: wait a few minutes and try again.</span>'; });
+    }, function(){ unlocking = false; msg.innerHTML = '<span class="err">Couldn\'t check that code right now. It may be fine: wait a few minutes and try again.</span>'; });
     return;
   }
   unlocking = true; msg.textContent = 'Checking…';
@@ -1322,6 +1329,7 @@ function copyBreakdown(){
   if(!S.demo) uExport();
 }
 function clearAnalysis(focusPaste){
+  clearTimeout(pasteT); pasteT = 0;
   S.demo = false; S.text = ''; S.rows = []; S.src = ''; S.total = null; S.col = null; S.ambiguous = false; S.why = ''; S.blockMode = ''; S.fromPO = ''; S.poSig = ''; S.rowsEdited = false; S.rowsText = ''; S.po = '';
   if(S.msg.po === 'PO-4821') S.msg.po = '';
   if(S.their.name === 'From the pasted PO') S.their = preset('agency');
@@ -1335,7 +1343,7 @@ function renderAll(){
   $('uWords').setAttribute('aria-pressed', S.unit === 'words'); $('uChars').setAttribute('aria-pressed', S.unit === 'chars'); $('unitWord').textContent = unitW();
   if($('demoBar')) $('demoBar').hidden = !S.demo;
   if($('btnClear')) $('btnClear').hidden = !(S.text.trim() || S.rows.length);
-  renderRows(); renderGrids(); renderSlip(); renderJobs(); renderPro();
+  renderRows(true); renderGrids(); renderSlip(); renderJobs(); renderPro();
 }
 function soft(){ save(); renderSlip(); }   // recompute without rebuilding the inputs being typed in
 
@@ -1350,11 +1358,12 @@ $('paste').addEventListener('input', function(){
   clearTimeout(pasteT); pasteT = setTimeout(function(){
     pasteT = 0; adopt(); S.demo = false; S.text = $('paste').value; S.col = null; S.blockMode = '';   // another tab may have saved during the pause
     if(wasDemo){ S.po = ''; if(S.msg.po === 'PO-4821') S.msg.po = ''; }
-    reparse('fresh'); save(); $('rate').value = S.rate; $('cur').value = S.cur; if($('demoBar')) $('demoBar').hidden = true; if($('btnClear')) $('btnClear').hidden = !(S.text.trim() || S.rows.length); renderRows(); renderGrids(); renderSlip(); settle();
+    reparse('fresh'); save(); $('rate').value = S.rate; $('cur').value = S.cur; if($('demoBar')) $('demoBar').hidden = true; if($('btnClear')) $('btnClear').hidden = !(S.text.trim() || S.rows.length); renderRows(true); renderGrids(); renderSlip(); settle();
   }, 250);
 });
 $('xmlFile').addEventListener('change', function(){
   var f = this.files && this.files[0]; if(!f) return;
+  clearTimeout(pasteT); pasteT = 0;
   start();
   var rd = new FileReader();
   rd.onload = function(){
@@ -1369,6 +1378,7 @@ $('xmlFile').addEventListener('change', function(){
   rd.readAsText(f); this.value = '';
 });
 function loadSample(){
+  clearTimeout(pasteT); pasteT = 0;
   start(); S.demo = true; S.text = SAMPLE; S.col = null; S.blockMode = ''; S.fromPO = ''; S.poSig = '';
   reparse('quiet');
   if(!(+S.rate > 0)) S.rate = '0.10';
@@ -1381,7 +1391,7 @@ $('btnSample').addEventListener('click', loadSample);
 $('heroSample').addEventListener('click', function(){ loadSample(); $('slip').scrollIntoView({behavior:'smooth'}); });
 $('btnClearSample').addEventListener('click', function(){ clearAnalysis(true); say('Sample cleared. Paste your own analysis.'); });
 $('btnClear').addEventListener('click', function(){ clearAnalysis(true); say('Cleared.'); });
-$('btnManual').addEventListener('click', function(){ act(); if(S.demo){ S.po = ''; if(S.msg.po === 'PO-4821') S.msg.po = ''; } S.demo = false; manualRows(); track('manual-mode'); save(); renderAll(); });
+$('btnManual').addEventListener('click', function(){ clearTimeout(pasteT); pasteT = 0; act(); if(S.demo){ S.po = ''; if(S.msg.po === 'PO-4821') S.msg.po = ''; } S.demo = false; manualRows(); track('manual-mode'); save(); renderAll(); });
 function setUnit(u){ if(S.unit === u) return; S.unit = u; S.col = null; if(S.text.trim()) reparse('quiet'); save(); renderAll(); }
 $('uWords').addEventListener('click', function(){ setUnit('words'); });
 $('uChars').addEventListener('click', function(){ setUnit('chars'); });
@@ -1404,7 +1414,7 @@ $('proKey').addEventListener('keydown', function(e){ if(e.key === 'Enter') unloc
 
 document.addEventListener('input', function(e){
   var t = e.target, d = t.dataset || {};
-  if(d.qty != null){ var r = S.rows[+d.qty]; if(r){ r.qty = Math.max(0, +t.value || 0); edited(); save(); renderSlip(); var sumEl = t.closest('table').querySelector('tfoot .num'); if(sumEl) sumEl.textContent = n0(S.rows.reduce(function(s, x){ return s + (+x.qty || 0); }, 0)); renderCheck(); } return; }
+  if(d.qty != null){ var r = S.rows[+d.qty]; if(r){ r.qty = Math.max(0, +t.value || 0); edited(); save(); var sumEl = t.closest('table').querySelector('tfoot .num'); if(sumEl) sumEl.textContent = n0(S.rows.reduce(function(s, x){ return s + (+x.qty || 0); }, 0)); renderCheck(); } return; }
   if(d.pct){ act(); var p = d.pct.split(':'); S[p[0]].confirmed = true; S[p[0]].pct[p[1]] = t.value === '' ? 0 : Math.max(0, +t.value || 0); S[p[0]].name = 'Custom'; S[p[0]].saved = false; trackOnce('grid-edited'); soft(); return; }
   if(t.id === 'poAmt'){ act(); S.po = t.value; save(); renderPO(); $('msgOut').value = buildMsg(); return; }
 });
@@ -1437,7 +1447,7 @@ document.addEventListener('change', function(e){
 document.addEventListener('click', function(e){
   var t = e.target.closest('button,a'); if(!t) return;
   var d = t.dataset || {};
-  if(d.del != null){ S.rows.splice(+d.del, 1); edited(); save(); renderRows(); renderGrids(); renderSlip(); return; }
+  if(d.del != null){ S.rows.splice(+d.del, 1); edited(); save(); renderRows(true); renderGrids(); renderSlip(); return; }
   if(d.deljob != null){ S.jobs.splice(+d.deljob, 1); save(); renderJobs(); return; }
   switch(d.act){
     case 'manual': start(); S.demo = false; manualRows(); track('manual-mode'); save(); renderAll(); break;
@@ -1487,7 +1497,7 @@ document.addEventListener('focusout', function(){ setTimeout(settle, 0); });
 if(S.text.trim()) reparse('boot');   // keeps hand edits made to these same rows
 renderAll();
 recheckPro();
-try{ var seenPro = false; new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting && !seenPro && !isPro()){ seenPro = true; track('pro-view'); } }); }).observe($('proSec')); }catch(e){}
+try{ var seenPro = false, proObs = new IntersectionObserver(function(es){ es.forEach(function(x){ if(seenPro || isPro()){ proObs.disconnect(); return; } if(x.isIntersecting){ seenPro = true; track('pro-view'); proObs.disconnect(); } }); }); proObs.observe($('proSec')); }catch(e){}
 if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://' + GC_CODE + '.goatcounter.com/count'); document.head.appendChild(gs); }
 (function(){
   var q = new URLSearchParams(location.search);
